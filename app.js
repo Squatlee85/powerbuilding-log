@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.0.0';
+  var APPVER = '1.1.0';
   var DB = [3,5,7,9,11,13,15,17,20,24,30,35];
   var RPES = [6,7,7.5,8,8.5,9,9.5,10];
   var RPEHINT = {6:'4개+ 남음', 7:'3개 남음', 7.5:'2~3개', 8:'2개 남음', 8.5:'1~2개', 9:'1개 남음', 9.5:'0~1개', 10:'한계'};
@@ -125,7 +125,7 @@
     return '<ol class="list">' + pl.built.map(function(b, i){
       var it = pl.items[i], live = !!sess;
       var rec = function(k){ return sess ? sess.sets[b.name+'|'+k] : null; };
-      var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '');
+      var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.isTop ? '<span class="tag main">탑세트</span>' : '') + (b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '');
       var pm = pl.tm.per[i];
       var minsTxt = pm.pairOf !== undefined ? '' : P.mins(P.secsOf(pm.t)) + '분';
       var warm = b.warm.length ? '<div class="row"><span class="rl">웜업</span>' + b.warm.map(function(c, j){ return chipHtml(c, b.name, 'w'+j, rec('w'+j), live); }).join('') + '</div>' : '';
