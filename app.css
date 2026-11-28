@@ -103,6 +103,7 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .chip.back{--c:var(--back);--cs:var(--back-soft)}
 .chip.warm{--c:var(--warm);--cs:var(--warm-soft);min-width:54px;border-style:dashed}
 .chip.test{--c:var(--test);--cs:var(--test-soft)}
+.chip.drop{--c:var(--muted);--cs:var(--soft);border-style:dotted}
 .chip.acc{--c:var(--line);--cs:var(--soft)}
 .chip.on{background:var(--cs);border-style:solid}
 .chip.on .w::before{content:"✓ ";color:var(--c)}

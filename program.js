@@ -1,4 +1,4 @@
-/* 8주 파워빌딩 프로그램 데이터와 계산 (페이지 버전 V10과 같은 내용) */
+/* 8주 파워빌딩 프로그램 데이터와 계산 (페이지 버전 V11과 같은 내용) */
 window.PB = (function(){
   function R(n, kg, r){ var a=[]; for (var i=0;i<n;i++) a.push([kg,r]); return a; }
   var ALL7 = [0,1,2,3,4,5,6];
@@ -92,14 +92,14 @@ window.PB = (function(){
         name:'풀 업', mus:'등', kind:'bw', rest:90, rir:'1~2', note:'가장 먼저 합니다. 등 루틴에서는 풀업이 본운동이라 세트마다 1~2개 남기고 멈춥니다. 11월 기록(8·6·5·4, 7·6·4·4)보다 조금 낮게 시작합니다. 주말 버전은 마지막 세트 반복으로 1세트 더.'},
       {main:'row', wk:ALL7, weAdd:1},
       {main:'deadT', wk:[7]},
-      {name:'랫 풀 다운', mus:'등', kind:'cmp', rest:75, rir:'1', weAdd:1, topRpe:['7','7.5','8','7.5','7.5','8','8.5','8'], warm:[[45,6]], warm2:[[50,6]],
+      {name:'랫 풀 다운', mus:'등', kind:'cmp', drop:45, dropR:12, rest:75, rir:'1', weAdd:1, topRpe:['7','7.5','8','7.5','7.5','8','8.5','8'], warm:[[45,6]], warm2:[[50,6]],
         note:'8개월 동안 70kg×5~6에서 멈춰 있었습니다. 탑세트로 70kg 반복을 늘리고, 백오프는 11월에 10개 하던 60kg으로 합니다.',
         weeks:[TOP(65,5,60,10,3),TOP(65,6,60,10,3),TOP(70,4,60,11,3),TOP(70,4,60,11,3),TOP(70,4,60,12,3),TOP(70,5,60,12,3),TOP(70,6,65,10,3)]},
       {name:'머신 시티드 로우', mus:'등', kind:'cmp', rest:75, rir:'1', weAdd:1, note:'11월에 하던 70kg 그대로입니다. 스택이 70 다음 78kg이라 5주차에 넘어갑니다.',
         weeks:[D(70,10,4),D(70,11,4),D(70,12,4),D(70,12,4),D(78,8,4),D(78,9,4),D(78,10,4)]},
       {name:'덤벨 인클라인 로우', mus:'등', kind:'cmp', rest:75, rir:'1', only:'we', note:'벤치에 가슴을 대고 하는 로우라 바벨 로우 뒤에도 허리 부담이 적습니다. 10/24에 30kg×8×2였습니다.',
         weeks:[D(30,9,3),D(30,10,3),D(30,11,3),D(30,11,3),D(30,12,3),D(35,8,3),D(35,9,3)]},
-      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', rest:60, rir:'1', weAdd:1, note:'10월에 20kg×15를 4세트 했습니다. 25kg으로 올려 시작합니다.',
+      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', drop:15, drop2:20, dropR:15, rest:60, rir:'1', weAdd:1, note:'10월에 20kg×15를 4세트 했습니다. 25kg으로 올려 시작합니다.',
         weeks:[D(25,12,3),D(25,13,3),D(25,14,3),D(25,14,3),D(30,10,3),D(30,11,3),D(30,12,3)]},
       {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', rest:60, ss:'A1', rir:'0~1', weeks:LAT_STD},
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'A2', rir:'0~1', weeks:REAR}
@@ -114,11 +114,11 @@ window.PB = (function(){
       {name:'시티드 덤벨 숄더 프레스', mus:'어깨 측면', kind:'cmp', rest:75, rir:'1', weAdd:1, topRpe:['7.5','8','8','7.5','8','8.5','8','8'], warm:[[11,8]], warm2:[[13,6]],
         note:'11/24에 20kg×6·4였습니다. 20kg 탑세트에서 반복을 늘리고, 백오프는 15 → 17kg으로 올라갑니다.',
         weeks:[TOP(20,5,15,12,2),TOP(20,6,15,13,2),TOP(20,6,17,10,2),TOP(20,6,17,10,2),TOP(20,7,17,11,2),TOP(20,8,17,12,2),TOP(20,8,17,12,2)]},
-      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', rest:60, rir:'0~1', weAdd:1, note:'11월 25kg×10·10·8 그대로입니다. 5주차 30kg이 없으면 25kg에서 반복을 2개 더. 마지막 세트가 끝나면 15kg으로 내려 실패 직전까지 한 번 더(드랍).', weeks:FLY},
-      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', rest:60, ss:'A1', rir:'0~1', note:'고반복 날입니다. 마지막 세트가 끝나면 7kg으로 드랍.', weeks:LAT_HI},
+      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', drop:15, drop2:20, dropR:12, rest:60, rir:'0~1', weAdd:1, note:'11월 25kg×10·10·8 그대로입니다. 5주차 30kg이 없으면 25kg에서 반복을 2개 더.', weeks:FLY},
+      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', drop:7, dropR:15, rest:60, ss:'A1', rir:'0~1', note:'고반복 날입니다.', weeks:LAT_HI},
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'A2', rir:'0~1', weeks:REAR},
-      {name:'케이블 트라이셉 푸시 다운', mus:'삼두', kind:'iso', rest:60, ss:'B1', rir:'1', weAdd:1, note:'8월에 30kg×8~10을 했습니다. 7주차 35kg이 없으면 30kg에서 반복을 2개 더. 덤벨을 케이블 옆으로 들고 가서 컬과 번갈아 합니다.', weeks:PUSHD},
-      {name:'덤벨 바이셉 컬', mus:'이두', kind:'iso', rest:60, ss:'B2', rir:'1', weAdd:1, note:'8월 13kg×10 그대로 시작합니다.', weeks:DBCURL},
+      {name:'케이블 트라이셉 푸시 다운', mus:'삼두', kind:'iso', drop:20, dropR:12, rest:60, ss:'B1', rir:'1', weAdd:1, note:'8월에 30kg×8~10을 했습니다. 7주차 35kg이 없으면 30kg에서 반복을 2개 더. 덤벨을 케이블 옆으로 들고 가서 컬과 번갈아 합니다.', weeks:PUSHD},
+      {name:'덤벨 바이셉 컬', mus:'이두', kind:'iso', drop:9, drop2:11, dropR:10, rest:60, ss:'B2', rir:'1', weAdd:1, note:'8월 13kg×10 그대로 시작합니다.', weeks:DBCURL},
       {name:'행잉 레그 레이즈', mus:'복근', kind:'iso', rest:60, rir:'1', only:'we', note:'평일 버전에서는 뺍니다(탑세트 웜업이 늘어서 60분을 맞추려고). 내릴 때 3초. 5주차부터 발 사이에 덤벨(3kg → 5kg)을 낍니다.', weeks:HLR}
     ]},
     {title:'하체', items:[
@@ -127,9 +127,9 @@ window.PB = (function(){
       {main:'dead', wk:ALL7},
       {name:'덤벨 런지', mus:'대퇴사두', kind:'cmp', side:true, rest:90, rir:'2', only:'we', note:'반복은 다리당입니다. 양쪽을 다 하고 쉽니다. 11/24에 20kg×10×2였습니다.',
         weeks:[D(20,12,3),D(24,9,3),D(24,10,3),D(24,10,3),D(24,11,3),D(24,12,3),D(30,8,3)]},
-      {name:'레그 익스텐션', mus:'대퇴사두', kind:'iso', rest:60, rir:'1', note:'9/13에 60×10이었습니다. 머신 5kg 단위 가정.',
+      {name:'레그 익스텐션', mus:'대퇴사두', kind:'iso', drop:40, drop2:50, dropR:15, rest:60, rir:'1', note:'9/13에 60×10이었습니다. 머신 5kg 단위 가정.',
         weeks:[D(60,10,4),D(60,11,4),D(60,12,4),D(60,12,4),D(70,8,4),D(70,9,4),D(70,10,4)]},
-      {name:'라잉 레그 컬', mus:'햄스트링·둔근', kind:'iso', rest:60, rir:'1', note:'9/13에 40×10, 50×5였습니다.',
+      {name:'라잉 레그 컬', mus:'햄스트링·둔근', kind:'iso', drop:30, dropR:12, rest:60, rir:'1', note:'9/13에 40×10, 50×5였습니다.',
         weeks:[D(40,10,4),D(40,11,4),D(40,12,4),D(40,12,4),D(45,10,4),D(45,11,4),D(50,8,4)]},
       {name:'카프 레이즈', mus:'종아리', kind:'iso', rest:60, rir:'1', note:'기록에 없던 종목입니다. 1주차에 15회에서 1개 남는 무게를 찾으면 그게 "기준"입니다. 매 반복 아래에서 2초 멈춥니다.',
         weeks:[R(4,'기준',15),R(4,'기준',15),R(4,'기준+5',12),R(4,'기준+5',15),R(4,'기준+10',12),R(4,'기준+10',15),R(4,'기준+15',12)]},
@@ -145,11 +145,11 @@ window.PB = (function(){
         weeks:[TOP(24,9,20,12,3),TOP(24,10,20,12,3),TOP(30,3,24,8,3),TOP(30,3,24,8,3),TOP(30,4,24,9,3),TOP(30,5,24,9,3),TOP(30,5,24,10,3)]},
       {name:'라잉 덤벨 풀오버', mus:'등', kind:'cmp', rest:75, rir:'1', only:'we', note:'평일 버전에서는 뺍니다(등은 등 루틴에서 충분히 합니다). 11월 24kg×10~11 그대로 시작합니다.',
         weeks:[D(24,11,3),D(24,12,3),D(24,13,3),D(24,13,3),D(30,8,3),D(30,9,3),D(30,10,3)]},
-      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', rest:60, rir:'0~1', note:'벤치와 인클라인 뒤라 가슴·어깨·팔 루틴보다 1개 적게 합니다.', weeks:FLY4},
+      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', drop:15, drop2:20, dropR:12, rest:60, rir:'0~1', note:'벤치와 인클라인 뒤라 가슴·어깨·팔 루틴보다 1개 적게 합니다.', weeks:FLY4},
       {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', rest:60, ss:'A1', rir:'0~1', weeks:LAT_STD},
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'A2', rir:'0~1', weeks:REAR},
       {name:'바벨 바이셉 컬', mus:'이두', kind:'iso', rest:60, ss:'B1', rir:'1', note:'덤벨을 바벨 옆으로 들고 와서 익스텐션과 번갈아 합니다. 8월 25kg×10×3 그대로 시작합니다.', weeks:BBCURL4},
-      {name:'덤벨 트라이셉스 익스텐션', mus:'삼두', kind:'iso', rest:60, ss:'B2', rir:'1', note:'8월 20kg×10 그대로 시작합니다.', weeks:TRIEXT4}
+      {name:'덤벨 트라이셉스 익스텐션', mus:'삼두', kind:'iso', drop:13, drop2:15, dropR:12, rest:60, ss:'B2', rir:'1', note:'8월 20kg×10 그대로 시작합니다.', weeks:TRIEXT4}
     ]}
   ];
   var VDEF = ['wd','wd','we','we'];
@@ -256,6 +256,11 @@ window.PB = (function(){
       o.rx = '<span class="num">'+group(o.sets.map(function(c){ return c.w; }))+'</span> · RIR '+((w === 3 && deload) ? '3' : item.rir);
     }
     o.count = sets.length;
+    if (item.drop != null && w >= 1 && w <= 6 && !(w === 3 && deload)){
+      var dk = (item.drop2 != null && w >= 4) ? item.drop2 : item.drop, dr = item.dropR || 12;
+      o.sets.push({w:fmt(dk)+'×'+dr, reps:dr, sub:'드랍 · 실패 직전', cls:'drop'});
+      o.rx += ' · 마지막 세트 뒤 바로 <span class="num">'+fmt(dk)+'kg</span> 드랍';
+    }
     return o;
   }
 
@@ -265,18 +270,21 @@ window.PB = (function(){
   function solo(b, first){
     var t = {warm:0, work:0, rest:0, move: first ? 0 : T.move[b.kind]};
     b.warm.forEach(function(c, i){ t.warm += work(b, c.reps) + (i === b.warm.length-1 ? T.warmLast : T.warmGap); });
-    b.sets.forEach(function(c, i){ t.work += work(b, c.reps); if (i < b.sets.length-1) t.rest += restOf(b); });
+    b.sets.forEach(function(c, i){ t.work += work(b, c.reps); if (i < b.sets.length-1 && b.sets[i+1].cls !== 'drop') t.rest += restOf(b); });
     return t;
   }
   function pair(a, b, first, rest){
     var t = {warm:0, work:0, rest:0, move: first ? 0 : T.move.ss};
-    var n = Math.max(a.sets.length, b.sets.length);
+    var nd = function(c){ return c.cls !== 'drop'; };
+    var am = a.sets.filter(nd), bm = b.sets.filter(nd), n = Math.max(am.length, bm.length);
     for (var i=0;i<n;i++){
-      if (a.sets[i]) t.work += work(a, a.sets[i].reps);
-      if (a.sets[i] && b.sets[i]) t.move += T.ssHop;
-      if (b.sets[i]) t.work += work(b, b.sets[i].reps);
+      if (am[i]) t.work += work(a, am[i].reps);
+      if (am[i] && bm[i]) t.move += T.ssHop;
+      if (bm[i]) t.work += work(b, bm[i].reps);
       if (i < n-1) t.rest += rest;
     }
+    a.sets.forEach(function(c){ if (c.cls === 'drop') t.work += work(a, c.reps); });
+    b.sets.forEach(function(c){ if (c.cls === 'drop') t.work += work(b, c.reps); });
     return t;
   }
   function dayTime(items, built){
