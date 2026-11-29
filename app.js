@@ -1,8 +1,8 @@
 (function(){
   'use strict';
-  var P = window.PB;
+  var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.3.0';
+  var APPVER = '1.4.0';
   var DB = [3,5,7,9,11,13,15,17,20,24,30,35];
   var RPES = [6,7,7.5,8,8.5,9,9.5,10];
   var RPEHINT = {6:'4개+ 남음', 7:'3개 남음', 7.5:'2~3개', 8:'2개 남음', 8.5:'1~2개', 9:'1개 남음', 9.5:'0~1개', 10:'한계'};
@@ -21,9 +21,10 @@
   }
 
   // ---------- storage (this device only) ----------
+  function progOf(p){ var a = []; for (var i=0;i<4;i++) a.push(X.layer(Array.isArray(p) ? p[i] : null)); return a; }
   function load(){
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sessions)) return s; } catch(e){}
-    return {v:1, sessions:[], active:null};
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sessions)){ s.prog = progOf(s.prog); return s; } } catch(e){}
+    return {v:1, sessions:[], active:null, prog:progOf(null)};
   }
   var S = load();
   function save(){
@@ -51,24 +52,17 @@
   var ui = {tab:'today', w:nu0.w, r:nu0.r, v:(dow === 0 || dow === 6) ? 'we' : 'wd', dl:false, hist:null};
 
   // ---------- program helpers ----------
-  function plan(w, r, v, dl){
-    var items = P.itemsFor(r, w, v);
-    var built = items.map(function(it){ return P.build(it, w, dl, v); });
-    return {items:items, built:built, tm:P.dayTime(items, built)};
-  }
-  function minutes(w, r, v, dl){ return P.minParts(P.timeOf(r, w, dl, v).tot).all; }
+  // 프로그램 = program.js 원본 + 앞으로 계속 편집(S.prog) + 오늘만 편집(진행 중 운동의 mods)
+  function layersOf(r, sess){ var a = [S.prog[r]]; if (sess && sess.mods) a.push(sess.mods); return a; }
+  function plan(w, r, v, dl, sess){ return X.plan(r, w, v, dl, layersOf(r, sess)); }
+  function minutes(w, r, v, dl, sess){ return P.minParts(plan(w, r, v, dl, sess).tm.tot).all; }
   function parseW(w){
     var i = w.lastIndexOf('×');
     if (i < 0) return {kgText:w, kg:null, reps:null};
     var k = w.slice(0, i), r = parseInt(w.slice(i+1), 10);
     return {kgText:k, kg:/^[\d.]+$/.test(k) ? parseFloat(k) : null, reps:isNaN(r) ? null : r};
   }
-  function stepKind(b){
-    if (b.kind === 'bw') return 'bw';
-    if (b.isMain || /바벨|스미스/.test(b.name)) return 'bar';
-    if (/덤벨/.test(b.name)) return 'db';
-    return 'cable';
-  }
+  function stepKind(b){ return X.stepKind(b); }
   function stepKg(kind, kg, dir){
     if (kind === 'db'){
       if (kg == null) return dir > 0 ? DB[0] : null;
@@ -124,11 +118,13 @@
     return '<button type="button" class="'+cls+'" data-act="chip" data-name="'+esc(name)+'" data-k="'+k+'"'+(live ? '' : ' aria-disabled="true"')+'>'+
       '<span class="w">'+esc(label)+'</span>'+(sub ? '<span class="s">'+esc(sub)+'</span>' : '')+'</button>';
   }
-  function workoutHtml(pl, sess){
+  function workoutHtml(pl, sess, cx){
+    var off = X.removed(cx.r, cx.w, cx.v, layersOf(cx.r, sess));
     return '<ol class="list">' + pl.built.map(function(b, i){
       var it = pl.items[i], live = !!sess;
       var rec = function(k){ return sess ? sess.sets[b.name+'|'+k] : null; };
-      var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.isTop ? '<span class="tag main">탑세트</span>' : '') + (b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '');
+      var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.isTop ? '<span class="tag main">탑세트</span>' : '') + (b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '') +
+        (b.added ? '<span class="tag ed">직접 추가</span>' : (b.edP ? '<span class="tag ed">수정됨</span>' : '')) + (b.edS ? '<span class="tag ed">오늘만</span>' : '');
       var pm = pl.tm.per[i];
       var minsTxt = pm.pairOf !== undefined ? '' : P.mins(P.secsOf(pm.t)) + '분';
       var warm = b.warm.length ? '<div class="row"><span class="rl">웜업</span>' + b.warm.map(function(c, j){ return chipHtml(c, b.name, 'w'+j, rec('w'+j), live); }).join('') + '</div>' : '';
@@ -140,19 +136,22 @@
       var allDone = sess && b.sets.every(function(c, j){ return c.cls === 'drop' || rec('s'+j); });
       var cls = 'ex' + (it.ss ? (it.ss.slice(-1) === '1' ? ' ss1' : ' ss2') : '') + (allDone ? ' done' : '');
       return '<li class="'+cls+'"><div class="top"><span class="idx">'+(b.ss ? b.ss : i+1)+'</span><div style="min-width:0;flex:1"><div class="name">'+esc(b.name)+tags+'</div>'+
-        '<div class="rx">'+b.rx+'</div><div class="rest">휴식 '+esc(b.rest)+' · '+esc(b.mus)+'</div></div>'+(minsTxt ? '<span class="mins">'+minsTxt+'</span>' : '')+'</div>'+
+        '<div class="rx">'+b.rx+'</div><div class="rest">휴식 '+esc(b.rest)+' · '+esc(b.mus)+'</div></div>'+
+        '<span class="tr">'+(minsTxt ? '<span class="mins">'+minsTxt+'</span>' : '')+'<button type="button" class="edbtn" data-act="pe" data-uid="'+esc(b.uid)+'" aria-label="'+esc(b.name)+' 편집">편집</button></span></div>'+
         lastH + warm + main + noteH + '</li>';
-    }).join('') + '</ol>';
+    }).join('') + '</ol>' +
+      '<div class="btns"><button type="button" class="btn" data-act="padd">+ 종목 추가</button>'+
+      (off.length ? '<button type="button" class="btn" data-act="poff">뺀 종목 '+off.length+'개</button>' : '<span></span>')+'</div>';
   }
   function weekInfo(w, dl){
     var wk = P.WEEKS[w];
     return '<div class="weekline"><b>'+(w+1)+'주차 · '+esc(dl ? '디로드' : wk.ph)+'</b> <span class="muted">'+esc(dl ? '세트 약 2/3 · RIR 3' : wk.meta)+'</span></div>'+
       '<div class="muted" style="font-size:.86rem">'+esc(dl ? '메인은 가벼운 무게로 3세트, 보조는 3주차 무게로 2세트만 하고 반복을 3개씩 줄입니다.' : wk.note)+'</div>';
   }
-  function verSeg(w, r, v, dl){
+  function verSeg(w, r, v, dl, sess){
     return '<div class="seg" role="group" aria-label="평일·주말 버전">'+
-      '<button type="button" data-act="ver" data-v="wd" aria-pressed="'+(v === 'wd')+'">평일 버전 <small>'+minutes(w, r, 'wd', dl)+'분</small></button>'+
-      '<button type="button" data-act="ver" data-v="we" aria-pressed="'+(v === 'we')+'">주말 버전 <small>'+minutes(w, r, 'we', dl)+'분</small></button></div>';
+      '<button type="button" data-act="ver" data-v="wd" aria-pressed="'+(v === 'wd')+'">평일 버전 <small>'+minutes(w, r, 'wd', dl, sess)+'분</small></button>'+
+      '<button type="button" data-act="ver" data-v="we" aria-pressed="'+(v === 'we')+'">주말 버전 <small>'+minutes(w, r, 'we', dl, sess)+'분</small></button></div>';
   }
   function mainSets(b){ return b.sets.filter(function(c){ return c.cls !== 'drop'; }); }
   function countOf(pl){ var n = 0, warm = 0; pl.built.forEach(function(b){ n += mainSets(b).length; warm += b.warm.length; }); return {n:n, warm:warm}; }
@@ -160,17 +159,17 @@
   function renderToday(){
     var s = active();
     if (s){
-      var pl = plan(s.week, s.routine, s.ver, s.dl), c = countOf(pl), done = 0;
+      var pl = plan(s.week, s.routine, s.ver, s.dl, s), c = countOf(pl), done = 0;
       pl.built.forEach(function(b){ b.sets.forEach(function(x, j){ if (x.cls !== 'drop' && s.sets[b.name+'|s'+j]) done++; }); });
       $('barTitle').textContent = 'W'+(s.week+1)+' · '+(s.routine+1)+' '+P.DAYS[s.routine].title;
       return '<div class="card next"><div class="lab">진행 중 · '+esc(dlabel(s.start))+' 시작</div>'+
         '<div class="big">'+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+' <span class="muted" style="font-size:1rem">'+(s.ver === 'wd' ? '평일' : '주말')+' 버전</span></div>'+
         '<div class="sum"><span>본세트 <b>'+done+'</b> / '+c.n+'</span><span>예상 <b>'+P.minParts(pl.tm.tot).all+'</b>분</span></div>'+
-        verSeg(s.week, s.routine, s.ver, s.dl)+
-        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다.</div>'+
+        verSeg(s.week, s.routine, s.ver, s.dl, s)+
+        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다. 종목을 바꾸려면 카드의 편집을 누르세요.</div>'+
         '<button type="button" class="btn primary block" data-act="finish">운동 끝</button></div>'+
         '<div class="card">'+weekInfo(s.week, s.dl)+'</div>'+
-        workoutHtml(pl, s);
+        workoutHtml(pl, s, {w:s.week, r:s.routine, v:s.ver});
     }
     $('barTitle').textContent = '파워빌딩 8주';
     var w = ui.w, r = ui.r, v = ui.v, dl = (w === 3 && ui.dl), nu = nextUp(), done = doneIn(w);
@@ -189,7 +188,7 @@
       '<button type="button" class="btn primary block" data-act="start">운동 시작</button></div>'+
       '<div class="card pick"><div class="lab">주차·루틴 바꾸기</div><div class="weeks">'+weeks+'</div><div class="days">'+days+'</div>'+dlSeg+'</div>'+
       '<div class="card">'+weekInfo(w, dl)+'</div>'+
-      workoutHtml(pl2, null);
+      workoutHtml(pl2, null, {w:w, r:r, v:v});
   }
 
   function sortedRecs(s){ return Object.keys(s.sets).map(function(k){ return s.sets[k]; }).sort(function(a, b){ return a.at - b.at; }); }
@@ -250,6 +249,12 @@
       '<li>드랍세트(점선 칸): 그 종목 마지막 세트를 저장하면 타이머 없이 바로 드랍 무게로 내려 실패 직전까지 합니다. 고립 종목과 랫풀에만 있고, 1주차·디로드·테스트 주에는 없습니다.</li>'+
       '<li>백오프와 보조는 같은 무게에서 세트마다 1개씩 줄어드는 숫자로 적혀 있습니다. 첫 세트는 1~2개 남기고, 마지막 세트는 0~1개 남기는 강도입니다.</li>'+
       '<li>보조는 다 못 채우면 다음 주 같은 숫자 반복, 3개 이상 남을 만큼 쉬우면 다음 주 숫자로 넘어가도 됩니다.</li></ul></div>'+
+      '<div class="card"><h3>프로그램 고치기</h3><ul>'+
+      '<li>종목 카드 오른쪽 위 편집: 무게, 세트마다 횟수, 세트 수, 종목 이름(다른 기구로 바꾸기), 순서, 빼기.</li>'+
+      '<li>무게는 바벨 5kg, 케이블·머신 2.5kg, 덤벨은 있는 무게로 한 칸씩 움직입니다. 남은 주차 전부 같은 폭으로 바뀌어서 주차마다 오르는 흐름은 그대로입니다.</li>'+
+      '<li>운동 중에는 "앞으로 계속"과 "오늘만"을 고릅니다. 기구가 비어 있지 않을 때처럼 그날만 바꿀 때는 오늘만.</li>'+
+      '<li>목록 맨 아래 "+ 종목 추가"로 새 종목을 넣고, "뺀 종목"에서 뺀 종목을 다시 넣습니다.</li>'+
+      '<li>설정 탭에서 고친 내용을 보고 한 번에 되돌릴 수 있습니다. 고친 내용도 백업 파일에 들어갑니다.</li></ul></div>'+
       '<div class="card"><h3>실패 금지</h3><ul>'+
       '<li>탑세트에서 목표 반복을 못 채울 것 같으면 거기서 끝냅니다. 0회 시도는 하지 않습니다.</li>'+
       '<li>탑세트 반복이 모자랐으면 그날 백오프는 5kg 내립니다.</li>'+
@@ -267,6 +272,7 @@
       '<li>휴대폰을 바꾸거나 앱을 지우기 전에는 백업 파일을 저장하세요.</li></ul>'+
       '<div class="btns"><button type="button" class="btn primary" data-act="exp-csv">CSV 내보내기</button><button type="button" class="btn" data-act="exp-json">백업 저장</button></div>'+
       '<label class="btn block" style="margin-top:8px;cursor:pointer">백업 불러오기<input type="file" id="impFile" accept="application/json,.json" hidden></label></div>'+
+      progCard()+
       '<div class="card"><h3>홈 화면에 설치</h3><ul>'+
       '<li>아이폰: Safari로 이 주소를 열고 공유 버튼 → "홈 화면에 추가".</li>'+
       '<li>안드로이드: Chrome 메뉴 → "앱 설치" 또는 "홈 화면에 추가".</li>'+
@@ -274,6 +280,25 @@
       '<li>휴식 끝 알림음은 무음 모드에서는 안 들릴 수 있습니다. 화면은 운동 중에 켜진 채로 둡니다(지원하는 기기에서).</li></ul></div>'+
       '<div class="card"><h3>기록 전체 지우기</h3><div class="muted" style="font-size:.86rem;margin-bottom:8px">되돌릴 수 없습니다. 먼저 백업을 저장하세요.</div><button type="button" class="btn danger block" data-act="wipe">전체 지우기</button></div>'+
       '<div class="muted" style="font-size:.8rem;text-align:center">파워빌딩 8주 기록 · v'+APPVER+'</div>';
+  }
+
+  function progCard(){
+    var lines = [];
+    S.prog.forEach(function(L, r){
+      var ex = Object.keys(L.ex), n = {kg:0, sets:0, name:0, off:0}, add = Object.keys(L.custom).length;
+      ex.forEach(function(u){ var e = L.ex[u]; if (e.dk || e.dr) n.kg++; if (e.dn) n.sets++; if (e.name) n.name++; if (e.off) n.off++; });
+      var parts = [];
+      if (n.kg) parts.push('무게·횟수 '+n.kg);
+      if (n.sets) parts.push('세트 수 '+n.sets);
+      if (n.name) parts.push('종목 교체 '+n.name);
+      if (n.off) parts.push('뺌 '+n.off);
+      if (add) parts.push('추가 '+add);
+      if (L.order) parts.push('순서 바꿈');
+      if (parts.length) lines.push('<li>'+(r+1)+' '+esc(P.DAYS[r].title)+': '+parts.join(' · ')+'</li>');
+    });
+    return '<div class="card"><h3>프로그램 편집</h3>'+
+      (lines.length ? '<ul style="margin-bottom:10px">'+lines.join('')+'</ul><button type="button" class="btn danger block" data-act="preset">편집 전부 되돌리기</button>'
+        : '<div class="muted" style="font-size:.86rem">아직 고친 것이 없습니다. 오늘 탭의 종목 카드에서 편집을 누르면 무게·횟수·세트·종목을 바꿀 수 있습니다.</div>')+'</div>';
   }
 
   function render(){
@@ -285,7 +310,7 @@
   }
 
   // ---------- editor sheet ----------
-  var ed = null;
+  var ed = null, pe = null;
   function findChip(pl, name, k){
     for (var i=0;i<pl.built.length;i++) if (pl.built[i].name === name){
       var b = pl.built[i], arr = k.charAt(0) === 'w' ? b.warm : b.sets, c = arr[+k.slice(1)];
@@ -296,7 +321,7 @@
   function openEditor(name, k){
     var s = active();
     if (!s){ toast('운동 시작을 누르면 기록할 수 있습니다'); return; }
-    var pl = plan(s.week, s.routine, s.ver, s.dl), f = findChip(pl, name, k);
+    var pl = plan(s.week, s.routine, s.ver, s.dl, s), f = findChip(pl, name, k);
     if (!f) return;
     var p = parseW(f.c.w), rec = s.sets[name+'|'+k], kind = stepKind(f.b);
     ed = {name:name, k:k, pl:pl, f:f, kind:kind, kgText:(kind === 'bw' ? 'BW' : p.kgText), warm:k.charAt(0) === 'w', exists:!!rec,
@@ -326,7 +351,7 @@
     ed.kg = kv === '' ? null : (isNaN(parseFloat(kv)) ? ed.kg : parseFloat(kv));
     ed.reps = rv === '' ? null : (isNaN(parseInt(rv, 10)) ? ed.reps : parseInt(rv, 10));
   }
-  function closeSheet(){ ed = null; $('sheet').hidden = true; $('sheetBg').hidden = true; }
+  function closeSheet(){ ed = null; pe = null; $('sheet').hidden = true; $('sheetBg').hidden = true; }
   $('sheet').addEventListener('click', function(e){
     var t = e.target.closest('[data-ed]'); if (!t || !ed) return;
     var a = t.getAttribute('data-ed');
@@ -353,6 +378,212 @@
     }
   });
   $('sheetBg').addEventListener('click', closeSheet);
+
+  // ---------- program edit sheet (종목 편집·추가·뺀 종목) ----------
+  var KINDS = [['cmp','복합'],['iso','고립'],['bw','맨몸']], RESTS = [60,75,90];
+  function clone(o){ return JSON.parse(JSON.stringify(o || {})); }
+  function showSheet(){ $('sheetBg').hidden = false; $('sheet').hidden = false; $('sheet').scrollTop = 0; }
+  function peCtx(){
+    var s = active();
+    return s ? {w:s.week, r:s.routine, v:s.ver, dl:s.dl, sess:s} : {w:ui.w, r:ui.r, v:ui.v, dl:(ui.w === 3 && ui.dl), sess:null};
+  }
+  function liveLayer(which){
+    var c = pe.c;
+    if (which === 's' && c.sess){ c.sess.mods = X.layer(c.sess.mods); return c.sess.mods; }
+    S.prog[c.r] = X.layer(S.prog[c.r]); return S.prog[c.r];
+  }
+  function cleanEx(L, uid){ var e = L.ex[uid]; if (e && !e.dk && !e.dr && !e.dn && !e.name && !e.off) delete L.ex[uid]; }
+  function curName(){
+    if (pe.mode === 'custom') return pe.uid ? pe.d0.name : null;
+    return pe.m0.name || pe.base;
+  }
+  function nameTaken(nm){
+    var mine = curName();
+    return nm !== mine && X.names(pe.c.r, layersOf(pe.c.r, pe.c.sess)).indexOf(nm) >= 0;
+  }
+  function moveRecs(from, to){
+    var s = pe.c.sess; if (!s || from === to) return;
+    Object.keys(s.sets).forEach(function(k){
+      if (k.indexOf(from + '|') !== 0) return;
+      var nk = to + k.slice(from.length);
+      if (s.sets[nk]) return;
+      s.sets[nk] = s.sets[k]; s.sets[nk].ex = to; delete s.sets[k];
+    });
+  }
+  function recsOf(name){ var s = pe.c.sess; return s ? Object.keys(s.sets).filter(function(k){ return k.indexOf(name + '|') === 0; }).length : 0; }
+
+  // 편집 초안을 레이어 사본에 적용한다(미리보기·저장 공용)
+  function draftLayers(){
+    var c = pe.c, prog = X.layer(clone(S.prog[c.r])), sess = c.sess ? X.layer(clone(c.sess.mods)) : null;
+    var T = (pe.scope === 's' && sess) ? sess : prog, e = T.ex[pe.uid] = T.ex[pe.uid] || {};
+    ['dk','dr','dn'].forEach(function(f){ var v = (e[f] || 0) + (pe[f] - pe.m0[f]); if (v) e[f] = v; else delete e[f]; });
+    var nm = pe.name.trim();
+    if (nm && nm !== curName()){
+      if (T === prog){ if (nm === pe.base) delete e.name; else e.name = nm; if (sess && sess.ex[pe.uid]) delete sess.ex[pe.uid].name; }
+      else { var pn = (prog.ex[pe.uid] && prog.ex[pe.uid].name) || pe.base; if (nm === pn) delete e.name; else e.name = nm; }
+    }
+    cleanEx(prog, pe.uid); if (sess) cleanEx(sess, pe.uid);
+    return {prog:prog, sess:sess, list:sess ? [prog, sess] : [prog]};
+  }
+  function deltaTxt(kind, n){
+    if (!n) return '그대로';
+    if (kind === 'db') return (n > 0 ? '+' : '') + n + '칸';
+    var kg = n * X.stepOf(kind);
+    return (kg > 0 ? '+' : '') + fmtKg(kg) + 'kg';
+  }
+  function signed(n, unit){ return n ? (n > 0 ? '+' : '') + n + unit : '그대로'; }
+  function stepper(key, val, label, hint){
+    return '<div><div class="step-l"><span>'+label+'</span><span>'+esc(hint)+'</span></div><div class="step">'+
+      '<button type="button" data-pe="'+key+'" data-d="-1" aria-label="'+label+' 줄이기">−</button><div class="val num">'+esc(val)+'</div>'+
+      '<button type="button" data-pe="'+key+'" data-d="1" aria-label="'+label+' 늘리기">+</button></div></div>';
+  }
+  function scopeSeg(){
+    if (!pe.c.sess) return '<div class="plan">지금 고치면 앞으로 계속 적용됩니다. 운동을 시작한 뒤에는 "오늘만"도 고를 수 있습니다.</div>';
+    return '<div><div class="step-l"><span>적용</span><span>'+(pe.scope === 's' ? '이번 운동에만' : '이 루틴을 할 때마다')+'</span></div><div class="seg" role="group" aria-label="적용 범위">'+
+      '<button type="button" data-pe="scope" data-x="p" aria-pressed="'+(pe.scope === 'p')+'">앞으로 계속</button>'+
+      '<button type="button" data-pe="scope" data-x="s" aria-pressed="'+(pe.scope === 's')+'">오늘만</button></div></div>';
+  }
+  function orderBox(){
+    var c = pe.c, pl = plan(c.w, c.r, c.v, c.dl, c.sess), at = pl.uids.indexOf(pe.uid);
+    return '<div><div class="step-l"><span>순서</span><span>지금 '+(at + 1)+'번째 / '+pl.uids.length+'개</span></div>'+
+      '<div class="btns"><button type="button" class="btn" data-pe="mv" data-d="-1">↑ 위로</button><button type="button" class="btn" data-pe="mv" data-d="1">↓ 아래로</button></div></div>';
+  }
+  function renderPE(){
+    var c = pe.c, h = '';
+    if (pe.mode === 'off'){
+      var off = X.removed(c.r, c.w, c.v, layersOf(c.r, c.sess));
+      h = '<h2 id="shTitle">뺀 종목</h2>' + (off.length ? off.map(function(o){
+        return '<div class="offrow"><span>'+esc(o.name)+'</span><button type="button" class="btn" data-pe="back" data-uid="'+esc(o.uid)+'">다시 넣기</button></div>';
+      }).join('') : '<div class="plan">뺀 종목이 없습니다.</div>') + '<button type="button" class="btn block" data-pe="close">닫기</button>';
+    } else if (pe.mode === 'base'){
+      var dlay = draftLayers(), pl = X.plan(c.r, c.w, c.v, c.dl, dlay.list), b = pl.built[pl.uids.indexOf(pe.uid)];
+      var kind = b ? stepKind(b) : 'cable';
+      var pv = b ? '<div class="pv"><div class="lab">'+(c.w + 1)+'주차 계획 미리보기</div><div class="row">'+b.warm.concat(b.sets).map(function(x, j){ return chipHtml(x, b.name, 'p'+j, null, false); }).join('')+'</div><div>'+b.rx+'</div></div>' : '';
+      h = '<h2 id="shTitle">종목 편집</h2>' + (pe.name.trim() !== pe.base ? '<div class="plan">원래 종목: '+esc(pe.base)+'</div>' : '') + scopeSeg() +
+        '<div><div class="step-l"><span>종목 이름</span><span>다른 기구로 바꿀 때</span></div><input id="peName" class="txt" type="text" autocomplete="off" value="'+esc(pe.name)+'" aria-label="종목 이름"></div>' +
+        (kind === 'bw' ? '' : stepper('dk', deltaTxt(kind, pe.dk), '무게', kind === 'db' ? '있는 덤벨로 한 칸씩 · 전 주차' : (kind === 'bar' ? '5kg씩 · 전 주차' : '2.5kg씩 · 전 주차'))) +
+        stepper('dr', signed(pe.dr, '회'), '횟수', '세트마다') +
+        stepper('dn', signed(pe.dn, '세트'), '세트 수', '마지막 세트를 늘리거나 줄임') +
+        pv +
+        '<div class="btns"><button type="button" class="btn" data-pe="close">닫기</button><button type="button" class="btn primary" data-pe="save">저장</button></div>' +
+        orderBox() +
+        '<div class="btns"><button type="button" class="btn" data-pe="reset">원래대로</button><button type="button" class="btn danger" data-pe="off">이 종목 빼기</button></div>';
+    } else {
+      var d = pe.d, adding = !pe.uid;
+      h = '<h2 id="shTitle">'+(adding ? '종목 추가' : '직접 추가한 종목')+'</h2>' + (adding ? scopeSeg() : '<div class="plan">'+(pe.li === 1 ? '오늘만 넣은 종목입니다.' : '앞으로 계속 들어가는 종목입니다.')+'</div>') +
+        '<div><div class="step-l"><span>종목 이름</span><span>예: 딥스, 케이블 컬</span></div><input id="peName" class="txt" type="text" autocomplete="off" value="'+esc(d.name)+'" aria-label="종목 이름"></div>' +
+        '<div><div class="step-l"><span>종류</span><span>예상 시간 계산에 씁니다</span></div><div class="seg s3" role="group" aria-label="종류">'+KINDS.map(function(k){ return '<button type="button" data-pe="kind" data-x="'+k[0]+'" aria-pressed="'+(d.kind === k[0])+'">'+k[1]+'</button>'; }).join('')+'</div></div>' +
+        (d.kind === 'bw' ? '' : '<div><div class="step-l"><span>무게 (kg)</span><span>세트 모두 같은 무게</span></div><div class="step"><button type="button" data-pe="ckg" data-d="-1" aria-label="무게 내리기">−</button>'+
+          '<input id="peKg" type="text" inputmode="decimal" autocomplete="off" value="'+(d.kg != null ? fmtKg(d.kg) : '')+'" aria-label="무게"><button type="button" data-pe="ckg" data-d="1" aria-label="무게 올리기">+</button></div></div>') +
+        stepper('creps', d.reps + '회', '횟수', '세트마다') +
+        stepper('csets', d.sets + '세트', '세트 수', '1~10') +
+        '<div><div class="step-l"><span>휴식</span><span>최대 1분 30초</span></div><div class="seg s3" role="group" aria-label="휴식">'+RESTS.map(function(x){ return '<button type="button" data-pe="rest" data-x="'+x+'" aria-pressed="'+(d.rest === x)+'">'+P.secText(x)+'</button>'; }).join('')+'</div></div>' +
+        '<div class="btns"><button type="button" class="btn" data-pe="close">닫기</button><button type="button" class="btn primary" data-pe="save">'+(adding ? '추가' : '저장')+'</button></div>' +
+        (adding ? '' : orderBox() + '<button type="button" class="btn danger block" data-pe="del">이 종목 지우기</button>');
+    }
+    $('sheet').innerHTML = h;
+  }
+  function openPE(uid){
+    var c = peCtx(), L = layersOf(c.r, c.sess);
+    if (X.isCustom(uid)){
+      var cu = X.customOf(uid, L); if (!cu) return;
+      pe = {mode:'custom', uid:uid, c:c, li:cu.li, d:clone(cu.c), d0:clone(cu.c)};
+    } else {
+      var m = X.modsOf(uid, L), base = X.baseName(c.r, uid);
+      pe = {mode:'base', uid:uid, c:c, scope:'p', m0:m, dk:m.dk, dr:m.dr, dn:m.dn, name:m.name || base, base:base};
+    }
+    renderPE(); showSheet();
+  }
+  function openAdd(){ pe = {mode:'custom', uid:null, c:peCtx(), scope:'p', d:{name:'', kind:'iso', kg:null, reps:10, sets:3, rest:60}}; renderPE(); showSheet(); }
+  function openOff(){ pe = {mode:'off', c:peCtx()}; renderPE(); showSheet(); }
+  function readPE(){
+    var n = $('peName'); if (n){ if (pe.mode === 'custom') pe.d.name = n.value; else pe.name = n.value; }
+    var k = $('peKg');
+    if (k && pe.mode === 'custom'){ var kv = k.value.trim().replace(',', '.'); pe.d.kg = kv === '' ? null : (isNaN(parseFloat(kv)) ? pe.d.kg : parseFloat(kv)); }
+  }
+  function done(msg){ save(); closeSheet(); render(); if (msg) toast(msg); }
+  $('sheet').addEventListener('click', function(e){
+    var t = e.target.closest('[data-pe]'); if (!t || !pe) return;
+    var a = t.getAttribute('data-pe'), dd = +t.getAttribute('data-d'), c = pe.c;
+    if (a === 'close'){ closeSheet(); return; }
+    readPE();
+    if (a === 'scope'){ pe.scope = t.getAttribute('data-x'); renderPE(); return; }
+    if (a === 'dk' || a === 'dr' || a === 'dn'){
+      var lim = {dk:20, dr:10, dn:5}[a]; pe[a] = Math.max(-lim, Math.min(lim, pe[a] + dd)); renderPE(); return;
+    }
+    if (a === 'kind'){ pe.d.kind = t.getAttribute('data-x'); renderPE(); return; }
+    if (a === 'rest'){ pe.d.rest = +t.getAttribute('data-x'); renderPE(); return; }
+    if (a === 'creps'){ pe.d.reps = Math.max(1, Math.min(50, pe.d.reps + dd)); renderPE(); return; }
+    if (a === 'csets'){ pe.d.sets = Math.max(1, Math.min(10, pe.d.sets + dd)); renderPE(); return; }
+    if (a === 'ckg'){ pe.d.kg = stepKg(stepKind({name:pe.d.name, kind:pe.d.kind}), pe.d.kg, dd); renderPE(); return; }
+    if (a === 'back'){
+      var bu = t.getAttribute('data-uid');
+      [S.prog[c.r], c.sess && c.sess.mods].forEach(function(L){ if (L && L.ex && L.ex[bu]){ delete L.ex[bu].off; cleanEx(X.layer(L), bu); } });
+      save(); render();
+      if (!X.removed(c.r, c.w, c.v, layersOf(c.r, c.sess)).length){ closeSheet(); toast('다시 넣었습니다'); } else renderPE();
+      return;
+    }
+    if (a === 'mv'){
+      var L0 = layersOf(c.r, c.sess), ord = X.moved(c.r, c.w, c.v, L0, pe.uid, dd);
+      if (!ord){ toast(dd < 0 ? '맨 위입니다' : '맨 아래입니다'); return; }
+      var which = pe.mode === 'custom' ? (pe.li === 1 ? 's' : 'p') : pe.scope;
+      liveLayer(which).order = ord;
+      if (which === 'p' && c.sess && c.sess.mods && c.sess.mods.order) c.sess.mods.order = ord;
+      save(); render(); renderPE(); return;
+    }
+    if (pe.mode === 'base'){
+      if (a === 'save'){
+        var nm = pe.name.trim();
+        if (!nm){ toast('종목 이름을 넣어 주세요'); return; }
+        if (nameTaken(nm)){ toast('이 루틴에 같은 이름의 종목이 있습니다'); return; }
+        var from = curName(), dl2 = draftLayers();
+        S.prog[c.r] = dl2.prog; if (c.sess) c.sess.mods = dl2.sess;
+        var to = X.plan(c.r, c.w, c.v, c.dl, dl2.list).built.filter(function(b){ return b.uid === pe.uid; })[0];
+        if (to) moveRecs(from, to.name);
+        done(pe.scope === 's' && c.sess ? '오늘 운동에만 바꿨습니다' : '앞으로 계속 바뀝니다');
+        return;
+      }
+      if (a === 'reset'){
+        [S.prog[c.r], c.sess && c.sess.mods].forEach(function(L){ if (L && L.ex) delete L.ex[pe.uid]; });
+        var bn = X.plan(c.r, c.w, c.v, c.dl, layersOf(c.r, c.sess)).built.filter(function(b){ return b.uid === pe.uid; })[0];
+        if (bn) moveRecs(curName(), bn.name);
+        done('원래 프로그램대로 돌렸습니다'); return;
+      }
+      if (a === 'off'){
+        var nr = recsOf(curName());
+        if (nr && !confirm('오늘 기록한 세트 '+nr+'개는 기록 탭에 남습니다. 이 종목을 뺄까요?')) return;
+        var T = liveLayer(pe.scope); T.ex[pe.uid] = T.ex[pe.uid] || {}; T.ex[pe.uid].off = true;
+        done(pe.scope === 's' && c.sess ? '오늘만 뺐습니다' : '뺐습니다. 목록 아래 "뺀 종목"에서 다시 넣을 수 있습니다'); return;
+      }
+      return;
+    }
+    if (pe.mode === 'custom'){
+      var d = pe.d;
+      if (a === 'save'){
+        d.name = d.name.trim();
+        if (!d.name){ toast('종목 이름을 넣어 주세요'); return; }
+        if (nameTaken(d.name)){ toast('이 루틴에 같은 이름의 종목이 있습니다'); return; }
+        if (d.kind !== 'bw' && (d.kg == null || !(d.kg > 0))){ toast('무게를 넣어 주세요'); return; }
+        if (d.kind === 'bw') d.kg = null;
+        if (!pe.uid){
+          var uid = 'c:' + Date.now().toString(36);
+          liveLayer(pe.scope).custom[uid] = d;
+          done(d.name + ' 추가했습니다' + (pe.scope === 's' && c.sess ? ' (오늘만)' : ''));
+        } else {
+          liveLayer(pe.li === 1 ? 's' : 'p').custom[pe.uid] = d;
+          moveRecs(pe.d0.name, d.name);
+          done('저장했습니다');
+        }
+        return;
+      }
+      if (a === 'del'){
+        var nr2 = recsOf(pe.d0.name);
+        if (!confirm(pe.d0.name + '을(를) 지울까요?' + (nr2 ? ' 오늘 기록한 세트 '+nr2+'개는 기록 탭에 남습니다.' : ''))) return;
+        var CL = liveLayer(pe.li === 1 ? 's' : 'p'); delete CL.custom[pe.uid]; delete CL.ex[pe.uid];
+        done('지웠습니다'); return;
+      }
+    }
+  });
 
   // ---------- rest timer ----------
   var rest = null, timer = null;
@@ -470,8 +701,8 @@
       try {
         var d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.sessions)) throw new Error('형식');
-        if (!confirm('백업의 운동 '+d.sessions.length+'회로 지금 기록을 바꿀까요? 지금 기록은 사라집니다.')) return;
-        S = {v:1, sessions:d.sessions, active:(d.active && d.sessions.some(function(s){ return s.id === d.active; })) ? d.active : null};
+        if (!confirm('백업의 운동 '+d.sessions.length+'회와 프로그램 편집으로 지금 것을 바꿀까요? 지금 기록은 사라집니다.')) return;
+        S = {v:1, sessions:d.sessions, active:(d.active && d.sessions.some(function(s){ return s.id === d.active; })) ? d.active : null, prog:progOf(d.prog)};
         save(); var nu = nextUp(); ui.w = nu.w; ui.r = nu.r; render(); toast('불러왔습니다');
       } catch(err){ toast('백업 파일을 읽지 못했습니다'); }
     };
@@ -490,6 +721,15 @@
     var t = e.target.closest('[data-act]'); if (!t) return;
     var a = t.getAttribute('data-act'), s = active();
     if (a === 'chip'){ openEditor(t.getAttribute('data-name'), t.getAttribute('data-k')); return; }
+    if (a === 'pe'){ openPE(t.getAttribute('data-uid')); return; }
+    if (a === 'padd'){ openAdd(); return; }
+    if (a === 'poff'){ openOff(); return; }
+    if (a === 'preset'){
+      if (confirm('직접 고친 프로그램을 모두 지우고 원래 프로그램으로 돌릴까요? 기록은 그대로 남습니다. 진행 중인 운동의 "오늘만" 편집은 그대로 둡니다.')){
+        S.prog = progOf(null); save(); render(); toast('원래 프로그램으로 돌렸습니다');
+      }
+      return;
+    }
     if (a === 'wk'){ ui.w = +t.getAttribute('data-w'); if (ui.w !== 3) ui.dl = false; render(); return; }
     if (a === 'rt'){ ui.r = +t.getAttribute('data-r'); render(); return; }
     if (a === 'dl'){ ui.dl = t.getAttribute('data-dl') === '1'; render(); return; }
@@ -520,7 +760,7 @@
     if (a === 'exp-json'){ saveFile('pb8-backup-'+stamp()+'.json', JSON.stringify(S), 'application/json'); return; }
     if (a === 'wipe'){
       if (confirm('모든 기록을 지울까요? 되돌릴 수 없습니다.') && confirm('정말 지울까요?')){
-        S = {v:1, sessions:[], active:null}; save(); stopRest(); wake(false); ui.w = 0; ui.r = 0; render(); toast('모두 지웠습니다');
+        S = {v:1, sessions:[], active:null, prog:S.prog}; save(); stopRest(); wake(false); ui.w = 0; ui.r = 0; render(); toast('모두 지웠습니다');
       }
     }
   });
