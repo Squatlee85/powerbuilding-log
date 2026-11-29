@@ -158,6 +158,9 @@ td.n{font-family:var(--display);font-size:1.02rem;white-space:nowrap}
 .seg.s3{grid-template-columns:repeat(3,1fr)}
 .pv{background:var(--soft);border-radius:10px;padding:10px;display:grid;gap:6px;font-size:.86rem}
 .pv .chip{cursor:default}
+.pv .chip[data-pe]{cursor:pointer}
+.chip.sel{outline:3px solid var(--ink);outline-offset:2px}
+.setp{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
 .pv .num{font-size:1.02rem;font-weight:600}
 .offrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .step-l{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-bottom:4px}

@@ -80,4 +80,72 @@ for (let r=0;r<4;r++){ const ex = {}; P.DAYS[r].items.forEach(it=>{ ex[X.uidOf(i
 pl = X.plan(0,0,'wd',false,[{order:['n:없는 종목','n:랫 풀 다운'], ex:{'n:없는 종목':{dk:1}}}]);
 ok(pl.built.length === P.itemsFor(0,0,'wd').length && pl.built.every(b=>b.name !== '없는 종목'), 'stale order');
 b = find(X.plan(3,0,'wd',false,[{ex:{'m:bench':{dk:1}}}]), '바벨 플랫 벤치 프레스'); ok(b.warm[0].w === '20×10', 'empty bar kept '+b.warm.map(c=>c.w));
+
+// ---------- 11) 세트 하나씩 (ps) · 직접 넣은 웜업 (aw) ----------
+// bench W1 base: warm 20×10 35×5 50×3 60×1? 확인 출력
+let bb = find(X.plan(3,0,'wd',false,[]), '바벨 플랫 벤치 프레스');
+console.log('bench base:', bb.warm.map(c=>c.w).join(' '), '|', bb.sets.map(c=>c.w+'/'+c.cls).join(' '));
+const ids0 = X.chipIds(bb);
+ok(J(ids0.warm) === J(bb.warm.map((c,i)=>'warm'+i)) && ids0.sets[0] === 'top0' && ids0.sets[1] === 'back0', 'chipIds base '+J(ids0));
+// back-off 2 +5kg, back-off 3 off, top reps +1
+L = {ex:{'m:bench':{ps:{back1:{dk:1}, back2:{off:true}, top0:{dr:1}}}}};
+b = find(X.plan(3,0,'wd',false,[L]), '바벨 플랫 벤치 프레스');
+console.log('bench ps:', b.sets.map(c=>c.w+'/'+c.id).join(' '), '|', b.rx);
+ok(b.sets.length === bb.sets.length - 1, 'ps off count');
+ok(b.sets[0].reps === bb.sets[0].reps + 1 && b.sets[0].w.split('×')[0] === bb.sets[0].w.split('×')[0], 'ps top reps');
+ok(+b.sets[2].w.split('×')[0] === +bb.sets[2].w.split('×')[0] + 5 && b.sets[2].id === 'back1', 'ps back1 +5');
+ok(b.sets.every(c=>c.id !== 'back2'), 'ps back2 gone');
+ok(b.count === bb.count - 1 && b.edP, 'ps count/flag');
+// same edit carries to W3 relative to that week's plan
+let b3 = find(X.plan(3,2,'wd',false,[]), '바벨 플랫 벤치 프레스'), e3 = find(X.plan(3,2,'wd',false,[L]), '바벨 플랫 벤치 프레스');
+ok(+e3.sets.find(c=>c.id==='back1').w.split('×')[0] === +b3.sets[2].w.split('×')[0] + 5, 'ps carries to W3');
+// warm-up: delete warm0 (empty bar), add 45×3 -> sorted by kg
+L = {ex:{'m:bench':{ps:{warm0:{off:true}}, aw:[{id:'aw1', kg:45, reps:3}]}}};
+b = find(X.plan(3,0,'wd',false,[L]), '바벨 플랫 벤치 프레스');
+console.log('bench warm edit:', b.warm.map(c=>c.w+'/'+c.id).join(' '));
+ok(b.warm.every(c=>c.id !== 'warm0') && b.warm.some(c=>c.id === 'aw1' && c.w === '45×3'), 'aw add/off');
+ok(b.warm.every((c,i,a)=> i === 0 || X.parse(a[i-1].w).kg <= X.parse(c.w).kg), 'warm sorted');
+ok(b.sets.length === bb.sets.length, 'warm edit leaves sets');
+// empty bar (smith incline '빈 봉') +1 step -> 25
+L = {ex:{'n:스미스 머신 인클라인 벤치 프레스':{ps:{warm0:{dk:1}}}}};
+b = find(X.plan(1,0,'wd',false,[L]), '스미스 머신 인클라인 벤치 프레스');
+console.log('smith warm:', b.warm.map(c=>c.w).join(' '));
+ok(b.warm[0].w === '25×10', 'empty bar +5 '+b.warm[0].w);
+// cannot remove every work set
+L = {ex:{'n:덤벨 바이셉 컬':{ps:{acc0:{off:true},acc1:{off:true},acc2:{off:true},acc3:{off:true},acc4:{off:true},acc5:{off:true}}}}};
+b = find(X.plan(1,1,'wd',false,[L]), '덤벨 바이셉 컬');
+ok(b.sets.filter(c=>c.cls !== 'drop').length === 1, 'keep 1 work set');
+// drop set off, drop kg +1
+L = {ex:{'n:덤벨 바이셉 컬':{ps:{drop0:{off:true}}}}};
+b = find(X.plan(1,1,'wd',false,[L]), '덤벨 바이셉 컬');
+ok(b.sets.every(c=>c.cls !== 'drop') && !/드랍/.test(b.rx), 'drop off');
+// dn + then edit the added set
+L = {ex:{'m:squat':{dn:1, ps:{back4:{dr:-2}}}}};
+let sq0 = find(X.plan(2,0,'wd',false,[]), '바벨 스쿼트');
+b = find(X.plan(2,0,'wd',false,[L]), '바벨 스쿼트');
+console.log('squat base:', sq0.sets.map(c=>c.w).join(' '), '| dn+ps:', b.sets.map(c=>c.w+'/'+c.id).join(' '));
+const lastS = b.sets[b.sets.length-1];
+ok(b.sets.length === sq0.sets.length + 1 && lastS.id === 'back'+(sq0.sets.length-1) , 'dn added id '+lastS.id);
+// session layer: today-only delete stacks on prog edit
+b = find(X.plan(3,0,'wd',false,[{ex:{'m:bench':{ps:{back1:{dk:1}}}}},{ex:{'m:bench':{ps:{back1:{dk:1}, back0:{off:true}}}}}]), '바벨 플랫 벤치 프레스');
+ok(b.edP && b.edS && +b.sets.find(c=>c.id==='back1').w.split('×')[0] === +bb.sets[2].w.split('×')[0] + 10 && !b.sets.some(c=>c.id==='back0'), 'ps layers');
+// custom item per-set + added warm-up
+const C2 = {custom:{'c:9':{name:'케이블 컬', kind:'iso', kg:30, reps:12, sets:3, rest:60}}, ex:{'c:9':{ps:{acc2:{dk:-1}}, aw:[{id:'awx', kg:20, reps:10}]}}};
+pl = X.plan(3,0,'wd',false,[C2]); b = pl.built[pl.built.length-1];
+console.log('custom ps:', b.warm.map(c=>c.w).join(' '), '|', b.sets.map(c=>c.w).join(' '), '|', b.rx);
+ok(b.warm.length === 1 && b.warm[0].w === '20×10' && b.sets[2].w === '27.5×12' && b.sets[0].w === '30×12', 'custom ps');
+// bw: added warm-up shows BW
+L = {ex:{'n:풀 업':{aw:[{id:'awp', kg:null, reps:3}]}}};
+b = find(X.plan(3,0,'wd',false,[L]), '풀 업');
+ok(b.warm.length >= 1 && b.warm.some(c=>c.w === 'BW×3'), 'bw warm add '+b.warm.map(c=>c.w));
+// robustness: per-set edits on every set of every item across all weeks
+for (let r=0;r<4;r++){ const ex = {};
+  P.DAYS[r].items.forEach(it=>{ const ps = {}; ['warm','top','back','acc','test','drop'].forEach(k=>{ for (let i=0;i<7;i++) ps[k+i] = {dk:(i%3)-1, dr:(i%2) ? 1 : -1, off:i===2}; }); ex[X.uidOf(it)] = {ps, aw:[{id:'aw1',kg:30,reps:5}], dn:1}; });
+  for (let w=0;w<8;w++) for (const v of ['wd','we']) for (const dl of [false,true]) {
+    try { const p = X.plan(r,w,v,dl,[{ex}]); p.built.forEach(b=>{ if (!b.sets.filter(c=>c.cls!=='drop').length) throw new Error('no sets '+b.name); if (/NaN|undefined/.test(b.rx + b.sets.concat(b.warm).map(c=>c.w).join())) throw new Error('bad '+b.name+' '+b.rx); const ci = X.chipIds(b); if (new Set(ci.warm.concat(ci.sets)).size !== ci.warm.length + ci.sets.length) throw new Error('dup id '+b.name); }); if (!(p.tm.tot.work > 0)) throw new Error('time'); pass++; }
+    catch(e){ fail++; console.log('FAIL robust ps', r, w, v, dl, e.message); }
+  } }
+// garbage ps/aw ignored
+pl = X.plan(3,0,'wd',false,[{ex:{'m:bench':{ps:{zzz:{dk:3}, back0:null}, aw:[null, {id:'q'}, 5]}}}]);
+b = find(pl, '바벨 플랫 벤치 프레스'); ok(b.sets.length === bb.sets.length && b.warm.length === bb.warm.length, 'garbage ignored');
 console.log(`pass ${pass} fail ${fail}`);

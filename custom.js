@@ -1,7 +1,10 @@
 /* 프로그램 편집 레이어. program.js(원본 프로그램)는 건드리지 않고, 그 위에 사장님이 고친 내용을 덧씌운다.
-   레이어 = {order:[uid]|null, ex:{uid:{dk,dr,dn,name,off}}, custom:{uid:{name,kind,kg,reps,sets,rest}}}
+   레이어 = {order:[uid]|null, ex:{uid:{dk,dr,dn,name,off,ps,aw}}, custom:{uid:{name,kind,kg,reps,sets,rest}}}
    layers[0] = 앞으로 계속(휴대폰에 저장), layers[1] = 오늘만(진행 중인 운동에 저장). 뒤 레이어가 이긴다.
-   dk = 무게 단계(바벨 5kg, 케이블·머신 2.5kg, 덤벨은 있는 무게 한 칸), dr = 세트당 횟수, dn = 세트 수. */
+   dk = 무게 단계(바벨 5kg, 케이블·머신 2.5kg, 덤벨은 있는 무게 한 칸), dr = 세트당 횟수, dn = 세트 수.
+   ps = 세트 하나씩 고친 것 {세트id:{dk,dr,off}}. 세트id = 종류+그 종류 안 순번(warm0, top0, back2, acc1, test0, drop0).
+        주차가 바뀌어도 같은 자리 세트에 같은 폭으로 붙는다(그 주 계획 + 고친 폭).
+   aw = 직접 넣은 웜업 [{id:'aw…', kg, reps}]. 무게는 고정값이고 웜업은 가벼운 순서로 선다. */
 window.PBX = (function(P){
   'use strict';
   var DB = [3,5,7,9,11,13,15,17,20,24,30,35];
@@ -41,16 +44,31 @@ window.PBX = (function(P){
 
   // ---------- mods ----------
   function modsOf(uid, layers){
-    var m = {dk:0, dr:0, dn:0, name:null, off:false, inP:false, inS:false};
+    var m = {dk:0, dr:0, dn:0, name:null, off:false, ps:{}, aw:[], inP:false, inS:false};
     layers.forEach(function(L, li){
       var e = L.ex[uid]; if (!e) return;
       var any = false;
       ['dk','dr','dn'].forEach(function(f){ if (e[f]){ m[f] += e[f]; any = true; } });
       if (e.name){ m.name = e.name; any = true; }
       if (e.off){ m.off = true; any = true; }
+      if (e.ps && typeof e.ps === 'object') Object.keys(e.ps).forEach(function(id){
+        var q = e.ps[id]; if (!q || typeof q !== 'object') return;
+        var t = m.ps[id] = m.ps[id] || {dk:0, dr:0, off:false};
+        if (q.dk){ t.dk += q.dk; any = true; }
+        if (q.dr){ t.dr += q.dr; any = true; }
+        if (q.off){ t.off = true; any = true; }
+      });
+      if (Array.isArray(e.aw)) e.aw.forEach(function(a){
+        if (a && a.id && typeof a.reps === 'number'){ m.aw.push({id:a.id, kg:(typeof a.kg === 'number' ? a.kg : null), reps:a.reps, li:li}); any = true; }
+      });
       if (any){ if (li === 0) m.inP = true; else m.inS = true; }
     });
     return m;
+  }
+  function hasNums(m){
+    if (m.dk || m.dr || m.dn || m.aw.length) return true;
+    for (var k in m.ps) if (m.ps[k].dk || m.ps[k].dr || m.ps[k].off) return true;
+    return false;
   }
   function customOf(uid, layers){
     for (var i=layers.length-1;i>=0;i--) if (layers[i].custom[uid]) return {c:layers[i].custom[uid], li:i};
@@ -110,6 +128,16 @@ window.PBX = (function(P){
     n.w = kt + '×' + reps; n.reps = reps;
     return n;
   }
+  // 세트에 id를 붙인다: 종류 + 그 종류 안 순번
+  function ids(list){
+    var n = {};
+    return list.map(function(c){ var x = copy(c); n[x.cls] = n[x.cls] || 0; x.id = x.cls + (n[x.cls]++); return x; });
+  }
+  function chipIds(b){
+    function f(list){ var n = {}; return list.map(function(c){ if (c.id) return c.id; n[c.cls] = n[c.cls] || 0; return c.cls + (n[c.cls]++); }); }
+    return {warm:f(b.warm || []), sets:f(b.sets || [])};
+  }
+  function kgOf(c){ var p = parse(c.w); return p.kg != null ? p.kg : (/빈 봉/.test(p.kt) ? 20 : 0); }
   function applyNums(b, m){
     var kind = stepKind(b);
     var ns = b.sets.filter(function(c){ return c.cls !== 'drop'; }), dr = b.sets.filter(function(c){ return c.cls === 'drop'; });
@@ -121,25 +149,39 @@ window.PBX = (function(P){
         ns.push(c);
       }
     } else if (m.dn < 0) ns = ns.slice(0, Math.max(1, ns.length + m.dn));
+    ns = ids(ns); dr = ids(dr);
+    var Q = function(c){ return m.ps[c.id] || {dk:0, dr:0, off:false}; };
+    var keep0 = ns[0];
     ns = ns.map(function(c){
-      var p = parse(c.w); if (p.reps == null) return c;
-      var reps = (m.dr && c.cls !== 'test') ? Math.max(1, p.reps + m.dr) : p.reps;
-      var n = setW(c, shift(kind, p.kg, m.dk), reps);
-      if (m.dk && n.cls === 'test' && n.sub){ n = copy(n); n.sub = n.sub.split(' · ')[0]; }  // "지금 최고 무게" 같은 설명은 원래 무게 기준이라 뗀다
+      var p = parse(c.w), q = Q(c); if (p.reps == null) return c;
+      var reps = Math.max(1, p.reps + ((m.dr && c.cls !== 'test') ? m.dr : 0) + (q.dr || 0)), dk = m.dk + (q.dk || 0);
+      var n = setW(c, shift(kind, p.kg, dk), reps);
+      if (dk && n.cls === 'test' && n.sub) n.sub = n.sub.split(' · ')[0];  // "지금 최고 무게" 같은 설명은 원래 무게 기준이라 뗀다
       return n;
-    });
-    dr = dr.map(function(c){ var p = parse(c.w); return setW(c, shift(kind, p.kg, m.dk), p.reps); });
+    }).filter(function(c){ return !Q(c).off; });
+    if (!ns.length) ns = [keep0];  // 본세트는 1개 이상
+    dr = dr.map(function(c){
+      var p = parse(c.w), q = Q(c); if (p.reps == null) return c;
+      return setW(c, shift(kind, p.kg, m.dk + (q.dk || 0)), Math.max(1, p.reps + (q.dr || 0)));
+    }).filter(function(c){ return !Q(c).off; });
     b.sets = ns.concat(dr);
     b.count = ns.length;
-    if (m.dk){
-      var wm = [];
-      b.warm.forEach(function(c){
-        var p = parse(c.w), keep = kind === 'bar' && p.kg != null && p.kg <= 20;
-        var n = keep ? c : setW(c, shift(kind, p.kg, m.dk), p.reps);
-        if (!wm.length || wm[wm.length - 1].w !== n.w) wm.push(n);
-      });
-      b.warm = wm;
-    }
+    var wm = [];
+    ids(b.warm).forEach(function(c){
+      var p = parse(c.w), q = Q(c), n = c;
+      if (q.off) return;
+      if (p.reps != null){
+        var keep = kind === 'bar' && p.kg != null && p.kg <= 20, kg = keep ? p.kg : shift(kind, p.kg, m.dk);
+        if (q.dk) kg = shift(kind, kg != null ? kg : (/빈 봉/.test(p.kt) && kind === 'bar' ? 20 : kg), q.dk);
+        n = setW(c, kg, Math.max(1, p.reps + (q.dr || 0)));
+      }
+      if (!wm.length || wm[wm.length - 1].w !== n.w) wm.push(n);
+    });
+    m.aw.forEach(function(a){
+      var kt = (a.kg == null || kind === 'bw') ? 'BW' : P.fmt(a.kg);
+      wm.push({w:kt + '×' + a.reps, cls:'warm', reps:a.reps, id:a.id, added:true});
+    });
+    b.warm = wm.map(function(c, i){ return {c:c, i:i}; }).sort(function(x, y){ return (kgOf(x.c) - kgOf(y.c)) || (x.i - y.i); }).map(function(x){ return x.c; });
   }
   function group(labels){
     var out = [];
@@ -181,12 +223,14 @@ window.PBX = (function(P){
   }
   function buildEntry(e, r, w, dl, v){
     var b, m = e.m;
-    if (e.cl >= 0) b = buildCustom(e.it.custom);
-    else {
+    if (e.cl >= 0){
+      b = buildCustom(e.it.custom);
+      if (m.aw.length || hasNums({dk:0, dr:0, dn:0, aw:[], ps:m.ps})){ applyNums(b, {dk:0, dr:0, dn:0, ps:m.ps, aw:m.aw}); b.rx = rxOf(b, e.it, w, dl); }
+    } else {
       b = P.build(e.it, w, dl, v);
       b.orig = b.name;
       if (m.name && m.name !== b.name){ b.name = m.name; b.note = '원래 종목: ' + b.orig + '. 계획 숫자는 ' + b.orig + ' 기준입니다.'; b.tip = null; }
-      if (m.dk || m.dr || m.dn){
+      if (hasNums(m)){
         applyNums(b, m); b.rx = rxOf(b, e.it, w, dl);
         var memo = '직접 고친 숫자입니다. 메모에 나오는 무게·횟수는 원래 프로그램 기준입니다.';
         if (b.tip) b.tip = memo + ' ' + b.tip; else if (b.note) b.note = memo + ' ' + b.note;
@@ -238,5 +282,5 @@ window.PBX = (function(P){
 
   return {DB:DB, uidOf:uidOf, isCustom:isCustom, layer:layer, plan:plan, removed:removed, moved:moved, names:names,
     modsOf:function(uid, layers){ return modsOf(uid, (layers || []).map(layer)); }, customOf:function(uid, layers){ return customOf(uid, (layers || []).map(layer)); },
-    baseName:baseName, stepKind:stepKind, stepOf:stepOf, shift:shift, build:buildEntry};
+    baseName:baseName, stepKind:stepKind, stepOf:stepOf, shift:shift, build:buildEntry, chipIds:chipIds, parse:parse};
 })(window.PB);

@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.4.1';
+  var APPVER = '1.5.0';
   var DB = [3,5,7,9,11,13,15,17,20,24,30,35];
   var RPES = [6,7,7.5,8,8.5,9,9.5,10];
   var RPEHINT = {6:'4개+ 남음', 7:'3개 남음', 7.5:'2~3개', 8:'2개 남음', 8.5:'1~2개', 9:'1개 남음', 9.5:'0~1개', 10:'한계'};
@@ -166,7 +166,7 @@
         '<div class="big">'+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+' <span class="muted" style="font-size:1rem">'+(s.ver === 'wd' ? '평일' : '주말')+' 버전</span></div>'+
         '<div class="sum"><span>본세트 <b>'+done+'</b> / '+c.n+'</span><span>예상 <b>'+P.minParts(pl.tm.tot).all+'</b>분</span></div>'+
         verSeg(s.week, s.routine, s.ver, s.dl, s)+
-        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다. 잘못 적은 세트는 그 칸을 다시 눌러 고칩니다. 종목을 바꾸려면 카드의 편집을 누르세요.</div>'+
+        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다. 잘못 적은 세트는 그 칸을 다시 눌러 고칩니다. 세트·웜업을 더하거나 빼려면 카드의 편집을 누르세요.</div>'+
         '<button type="button" class="btn primary block" data-act="finish">운동 끝</button></div>'+
         '<div class="card">'+weekInfo(s.week, s.dl)+'</div>'+
         workoutHtml(pl, s, {w:s.week, r:s.routine, v:s.ver});
@@ -254,7 +254,8 @@
       '<li>백오프와 보조는 같은 무게에서 세트마다 1개씩 줄어드는 숫자로 적혀 있습니다. 첫 세트는 1~2개 남기고, 마지막 세트는 0~1개 남기는 강도입니다.</li>'+
       '<li>보조는 다 못 채우면 다음 주 같은 숫자 반복, 3개 이상 남을 만큼 쉬우면 다음 주 숫자로 넘어가도 됩니다.</li></ul></div>'+
       '<div class="card"><h3>프로그램 고치기</h3><ul>'+
-      '<li>종목 카드 오른쪽 위 편집: 무게, 세트마다 횟수, 세트 수, 종목 이름(다른 기구로 바꾸기), 순서, 빼기.</li>'+
+      '<li>종목 카드 오른쪽 위 편집: 세트를 하나 눌러 그 세트 무게·횟수를 고치거나 빼고, "+ 웜업" "+ 본세트"로 세트를 더합니다. 모든 세트를 한꺼번에 바꾸는 무게·횟수·세트 수, 종목 이름(다른 기구로 바꾸기), 순서, 빼기도 여기서 합니다.</li>'+
+      '<li>세트 하나를 "앞으로 계속"으로 고치면 남은 주차에도 같은 자리 세트에 같은 폭으로 붙습니다(예: 백오프 2번째 +5kg). 직접 넣은 웜업은 적은 무게 그대로 갑니다.</li>'+
       '<li>무게는 바벨 5kg, 케이블·머신 2.5kg, 덤벨은 있는 무게로 한 칸씩 움직입니다. 남은 주차 전부 같은 폭으로 바뀌어서 주차마다 오르는 흐름은 그대로입니다.</li>'+
       '<li>운동 중에는 "앞으로 계속"과 "오늘만"을 고릅니다. 기구가 비어 있지 않을 때처럼 그날만 바꿀 때는 오늘만.</li>'+
       '<li>목록 맨 아래 "+ 종목 추가"로 새 종목을 넣고, "뺀 종목"에서 뺀 종목을 다시 넣습니다.</li>'+
@@ -289,11 +290,12 @@
   function progCard(){
     var lines = [];
     S.prog.forEach(function(L, r){
-      var ex = Object.keys(L.ex), n = {kg:0, sets:0, name:0, off:0}, add = Object.keys(L.custom).length;
-      ex.forEach(function(u){ var e = L.ex[u]; if (e.dk || e.dr) n.kg++; if (e.dn) n.sets++; if (e.name) n.name++; if (e.off) n.off++; });
+      var ex = Object.keys(L.ex), n = {kg:0, sets:0, ps:0, name:0, off:0}, add = Object.keys(L.custom).length;
+      ex.forEach(function(u){ var e = L.ex[u]; if (e.dk || e.dr) n.kg++; if (e.dn) n.sets++; if (e.ps || e.aw) n.ps++; if (e.name) n.name++; if (e.off) n.off++; });
       var parts = [];
       if (n.kg) parts.push('무게·횟수 '+n.kg);
       if (n.sets) parts.push('세트 수 '+n.sets);
+      if (n.ps) parts.push('세트별·웜업 '+n.ps);
       if (n.name) parts.push('종목 교체 '+n.name);
       if (n.off) parts.push('뺌 '+n.off);
       if (add) parts.push('추가 '+add);
@@ -417,7 +419,12 @@
     if (which === 's' && c.sess){ c.sess.mods = X.layer(c.sess.mods); return c.sess.mods; }
     S.prog[c.r] = X.layer(S.prog[c.r]); return S.prog[c.r];
   }
-  function cleanEx(L, uid){ var e = L.ex[uid]; if (e && !e.dk && !e.dr && !e.dn && !e.name && !e.off) delete L.ex[uid]; }
+  function cleanEx(L, uid){
+    var e = L.ex[uid]; if (!e) return;
+    if (e.ps){ Object.keys(e.ps).forEach(function(id){ var q = e.ps[id]; if (!q || (!q.dk && !q.dr && !q.off)) delete e.ps[id]; }); if (!Object.keys(e.ps).length) delete e.ps; }
+    if (e.aw && (!Array.isArray(e.aw) || !e.aw.length)) delete e.aw;
+    if (!e.dk && !e.dr && !e.dn && !e.name && !e.off && !e.ps && !e.aw) delete L.ex[uid];
+  }
   function curName(){
     if (pe.mode === 'custom') return pe.uid ? pe.d0.name : null;
     return pe.m0.name || pe.base;
@@ -426,29 +433,105 @@
     var mine = curName();
     return nm !== mine && X.names(pe.c.r, layersOf(pe.c.r, pe.c.sess)).indexOf(nm) >= 0;
   }
-  function moveRecs(from, to){
-    var s = pe.c.sess; if (!s || from === to) return;
+  // 오늘 기록을 고친 계획의 같은 세트(id)로 옮긴다. 빠지는 세트의 기록은 lost.
+  function planB(list){ var c = pe.c, pl = X.plan(c.r, c.w, c.v, c.dl, list); return pl.built[pl.uids.indexOf(pe.uid)] || null; }
+  function recMoves(from, ob, nb){
+    var s = pe.c.sess, out = {moves:[], lost:[]}; if (!s || !from) return out;
+    var oi = ob ? X.chipIds(ob) : {warm:[], sets:[]}, ni = nb ? X.chipIds(nb) : null, to = nb ? nb.name : from;
     Object.keys(s.sets).forEach(function(k){
       if (k.indexOf(from + '|') !== 0) return;
-      var nk = to + k.slice(from.length);
-      if (s.sets[nk]) return;
-      s.sets[nk] = s.sets[k]; s.sets[nk].ex = to; delete s.sets[k];
+      var sk = k.slice(from.length + 1), w = sk.charAt(0) === 'w', id = (w ? oi.warm : oi.sets)[+sk.slice(1)];
+      if (!ni || id == null){ out.moves.push([k, to + '|' + sk, true]); return; }
+      var nj = (w ? ni.warm : ni.sets).indexOf(id);
+      if (nj < 0) out.lost.push(k); else out.moves.push([k, to + '|' + (w ? 'w' : 's') + nj]);
     });
+    return out;
   }
+  function applyMoves(mv, toName){
+    var s = pe.c.sess; if (!s) return;
+    var got = {}, odd = [];
+    mv.moves.forEach(function(p){ var x = s.sets[p[0]]; if (p[2]) odd.push([p[1], x]); else got[p[1]] = x; });
+    mv.moves.forEach(function(p){ delete s.sets[p[0]]; });
+    mv.lost.forEach(function(k){ delete s.sets[k]; });
+    odd.forEach(function(o, i){ var k = o[0]; if (got[k] || s.sets[k]) k = k.slice(0, k.lastIndexOf('|') + 1) + 'x' + Date.now().toString(36) + i; got[k] = o[1]; });
+    Object.keys(got).forEach(function(k){ if (toName) got[k].ex = toName; s.sets[k] = got[k]; });
+  }
+  function lostOk(mv){ return !mv.lost.length || confirm('빼는 세트에 오늘 기록이 '+mv.lost.length+'개 있습니다. 그 기록도 지우고 저장할까요?'); }
   function recsOf(name){ var s = pe.c.sess; return s ? Object.keys(s.sets).filter(function(k){ return k.indexOf(name + '|') === 0; }).length : 0; }
 
   // 편집 초안을 레이어 사본에 적용한다(미리보기·저장 공용)
   function draftLayers(){
-    var c = pe.c, prog = X.layer(clone(S.prog[c.r])), sess = c.sess ? X.layer(clone(c.sess.mods)) : null;
-    var T = (pe.scope === 's' && sess) ? sess : prog, e = T.ex[pe.uid] = T.ex[pe.uid] || {};
-    ['dk','dr','dn'].forEach(function(f){ var v = (e[f] || 0) + (pe[f] - pe.m0[f]); if (v) e[f] = v; else delete e[f]; });
-    var nm = pe.name.trim();
-    if (nm && nm !== curName()){
-      if (T === prog){ if (nm === pe.base) delete e.name; else e.name = nm; if (sess && sess.ex[pe.uid]) delete sess.ex[pe.uid].name; }
-      else { var pn = (prog.ex[pe.uid] && prog.ex[pe.uid].name) || pe.base; if (nm === pn) delete e.name; else e.name = nm; }
+    var c = pe.c, prog = X.layer(clone(S.prog[c.r])), sess = c.sess ? X.layer(clone(c.sess.mods)) : null, T;
+    if (pe.mode === 'custom'){
+      T = (pe.li === 1 && sess) ? sess : prog;
+      if (pe.uid) T.custom[pe.uid] = clone(pe.d);
+    } else {
+      T = (pe.scope === 's' && sess) ? sess : prog;
+      var e = T.ex[pe.uid] = T.ex[pe.uid] || {};
+      ['dk','dr','dn'].forEach(function(f){ var v = (e[f] || 0) + (pe[f] - pe.m0[f]); if (v) e[f] = v; else delete e[f]; });
+      var nm = pe.name.trim();
+      if (nm && nm !== curName()){
+        if (T === prog){ if (nm === pe.base) delete e.name; else e.name = nm; if (sess && sess.ex[pe.uid]) delete sess.ex[pe.uid].name; }
+        else { var pn = (prog.ex[pe.uid] && prog.ex[pe.uid].name) || pe.base; if (nm === pn) delete e.name; else e.name = nm; }
+      }
     }
-    cleanEx(prog, pe.uid); if (sess) cleanEx(sess, pe.uid);
+    if (pe.uid){ setDraft(T, prog, sess); cleanEx(prog, pe.uid); if (sess) cleanEx(sess, pe.uid); }
     return {prog:prog, sess:sess, list:sess ? [prog, sess] : [prog]};
+  }
+  // 세트 하나씩 고친 초안: 바뀐 폭만 고른 레이어에 더한다. 직접 넣은 웜업은 들어 있는 레이어에서 고친다.
+  function setDraft(T, prog, sess){
+    var uid = pe.uid, e = T.ex[uid] = T.ex[uid] || {}, all = {};
+    Object.keys(pe.ps).concat(Object.keys(pe.ps0)).forEach(function(id){ all[id] = 1; });
+    Object.keys(all).forEach(function(id){
+      var a = pe.ps[id] || {}, z = pe.ps0[id] || {};
+      e.ps = e.ps || {};
+      var q = e.ps[id] = e.ps[id] || {};
+      ['dk','dr'].forEach(function(f){ var v = (q[f] || 0) + ((a[f] || 0) - (z[f] || 0)); if (v) q[f] = v; else delete q[f]; });
+      if (a.off && !z.off) q.off = true;
+      if (!a.off && z.off) [prog, sess].forEach(function(L){ var x = L && L.ex[uid]; if (x && x.ps && x.ps[id]) delete x.ps[id].off; });
+    });
+    var keep = {}; pe.aw.forEach(function(a){ keep[a.id] = a; });
+    [prog, sess].forEach(function(L){
+      var x = L && L.ex[uid]; if (!x || !Array.isArray(x.aw)) return;
+      x.aw = x.aw.filter(function(a){ return a && keep[a.id]; }).map(function(a){ return {id:a.id, kg:keep[a.id].kg, reps:keep[a.id].reps}; });
+    });
+    pe.aw.forEach(function(a){ if (a.li == null){ e.aw = Array.isArray(e.aw) ? e.aw : []; e.aw.push({id:a.id, kg:a.kg, reps:a.reps}); } });
+  }
+  function draftB(){ return planB(draftLayers().list); }
+  function chipsOf(b){
+    var ci = X.chipIds(b);
+    return b.warm.map(function(c, j){ return {c:c, id:ci.warm[j], warm:true, j:j}; }).concat(b.sets.map(function(c, j){ return {c:c, id:ci.sets[j], warm:false, j:j}; }));
+  }
+  function selChip(b){ b = b || draftB(); if (!b || !pe.sel) return null; return chipsOf(b).filter(function(x){ return x.id === pe.sel; })[0] || null; }
+  function isAw(id){ return pe.aw.some(function(a){ return a.id === id; }); }
+  function setSection(){
+    if (!pe.uid) return '';
+    var b = draftB(); if (!b) return '';
+    var kind = stepKind(b), all = chipsOf(b);
+    var chip = function(x){
+      var c = x.c, sub = c.added ? '직접 넣음' : (c.sub || '');
+      return '<button type="button" class="chip '+c.cls+(pe.sel === x.id ? ' sel' : '')+'" data-pe="sel" data-x="'+esc(x.id)+'" aria-pressed="'+(pe.sel === x.id)+'"><span class="w">'+esc(c.w)+'</span>'+(sub ? '<span class="s">'+esc(sub)+'</span>' : '')+'</button>';
+    };
+    var warm = all.filter(function(x){ return x.warm; }).map(chip).join(''), sets = all.filter(function(x){ return !x.warm; }).map(chip).join('');
+    var offN = Object.keys(pe.ps).filter(function(id){ return pe.ps[id].off; }).length;
+    var x = selChip(b), panel = '';
+    if (pe.sel && !x) pe.sel = null;
+    if (x){
+      var c = x.c, p = X.parse(c.w), aw = isAw(x.id);
+      var lab = x.warm ? '웜업 '+(x.j+1)+'번째' : (c.cls === 'drop' ? '드랍' : (x.j+1)+'번째 세트'+(c.cls === 'acc' ? '' : ' · '+TYPE[c.cls]));
+      var where = aw ? '고정 무게' : (pe.mode === 'custom' ? '이 세트만' : (pe.scope === 's' && pe.c.sess ? '오늘 이 세트만' : '이 세트만 · 남은 주차도 같은 자리'));
+      var unit = kind === 'db' ? '덤벨 한 칸씩' : (kind === 'bar' ? '5kg씩' : '2.5kg씩');
+      panel = '<div class="setp"><div class="lab">고른 세트 · '+esc(lab)+' · '+esc(c.w)+'</div>'+
+        ((kind === 'bw' || p.reps == null) ? '' : stepper('skg', p.kt + (/^[\d.]+$/.test(p.kt) ? 'kg' : ''), '무게', unit + ' · ' + where))+
+        (p.reps == null ? '' : stepper('sreps', p.reps + '회', '횟수', where))+
+        '<button type="button" class="btn danger block" data-pe="soff">'+(aw ? '이 웜업 지우기' : '이 세트 빼기')+'</button></div>';
+    }
+    return '<div class="pv"><div class="lab">'+(pe.c.w + 1)+'주차 계획 · 세트를 누르면 하나씩 고칩니다</div>'+
+      (warm ? '<div class="row"><span class="rl">웜업</span>'+warm+'</div>' : '')+
+      '<div class="row">'+(warm ? '<span class="rl">본세트</span>' : '')+sets+'</div><div>'+b.rx+'</div>'+
+      '<div class="btns"><button type="button" class="btn" data-pe="warmadd">+ 웜업</button><button type="button" class="btn" data-pe="setadd">+ 본세트</button></div>'+
+      (offN ? '<button type="button" class="btn block" data-pe="sback">뺀 세트 '+offN+'개 되돌리기</button>' : '')+
+      panel+'</div>';
   }
   function deltaTxt(kind, n){
     if (!n) return '그대로';
@@ -481,15 +564,14 @@
         return '<div class="offrow"><span>'+esc(o.name)+'</span><button type="button" class="btn" data-pe="back" data-uid="'+esc(o.uid)+'">다시 넣기</button></div>';
       }).join('') : '<div class="plan">뺀 종목이 없습니다.</div>') + '<button type="button" class="btn block" data-pe="close">닫기</button>';
     } else if (pe.mode === 'base'){
-      var dlay = draftLayers(), pl = X.plan(c.r, c.w, c.v, c.dl, dlay.list), b = pl.built[pl.uids.indexOf(pe.uid)];
-      var kind = b ? stepKind(b) : 'cable';
-      var pv = b ? '<div class="pv"><div class="lab">'+(c.w + 1)+'주차 계획 미리보기</div><div class="row">'+b.warm.concat(b.sets).map(function(x, j){ return chipHtml(x, b.name, 'p'+j, null, false); }).join('')+'</div><div>'+b.rx+'</div></div>' : '';
+      var b = draftB(), kind = b ? stepKind(b) : 'cable';
       h = '<h2 id="shTitle">종목 편집</h2>' + (pe.name.trim() !== pe.base ? '<div class="plan">원래 종목: '+esc(pe.base)+'</div>' : '') + scopeSeg() +
         '<div><div class="step-l"><span>종목 이름</span><span>다른 기구로 바꿀 때</span></div><input id="peName" class="txt" type="text" autocomplete="off" value="'+esc(pe.name)+'" aria-label="종목 이름"></div>' +
+        setSection() +
+        '<div class="lab">모든 세트 한꺼번에</div>' +
         (kind === 'bw' ? '' : stepper('dk', deltaTxt(kind, pe.dk), '무게', kind === 'db' ? '있는 덤벨로 한 칸씩 · 전 주차' : (kind === 'bar' ? '5kg씩 · 전 주차' : '2.5kg씩 · 전 주차'))) +
         stepper('dr', signed(pe.dr, '회'), '횟수', '세트마다') +
-        stepper('dn', signed(pe.dn, '세트'), '세트 수', '마지막 세트를 늘리거나 줄임') +
-        pv +
+        stepper('dn', signed(pe.dn, '세트'), '세트 수', '맨 끝 세트를 늘리거나 줄임') +
         '<div class="btns"><button type="button" class="btn" data-pe="close">닫기</button><button type="button" class="btn primary" data-pe="save">저장</button></div>' +
         orderBox() +
         '<div class="btns"><button type="button" class="btn" data-pe="reset">원래대로</button><button type="button" class="btn danger" data-pe="off">이 종목 빼기</button></div>';
@@ -503,6 +585,7 @@
         stepper('creps', d.reps + '회', '횟수', '세트마다') +
         stepper('csets', d.sets + '세트', '세트 수', '1~10') +
         '<div><div class="step-l"><span>휴식</span><span>최대 1분 30초</span></div><div class="seg s3" role="group" aria-label="휴식">'+RESTS.map(function(x){ return '<button type="button" data-pe="rest" data-x="'+x+'" aria-pressed="'+(d.rest === x)+'">'+P.secText(x)+'</button>'; }).join('')+'</div></div>' +
+        ((adding || (d.kind !== 'bw' && !(d.kg > 0))) ? '' : setSection()) +
         '<div class="btns"><button type="button" class="btn" data-pe="close">닫기</button><button type="button" class="btn primary" data-pe="save">'+(adding ? '추가' : '저장')+'</button></div>' +
         (adding ? '' : orderBox() + '<button type="button" class="btn danger block" data-pe="del">이 종목 지우기</button>');
     }
@@ -512,10 +595,11 @@
     var c = peCtx(), L = layersOf(c.r, c.sess);
     if (X.isCustom(uid)){
       var cu = X.customOf(uid, L); if (!cu) return;
-      pe = {mode:'custom', uid:uid, c:c, li:cu.li, d:clone(cu.c), d0:clone(cu.c)};
+      var mc = X.modsOf(uid, L);
+      pe = {mode:'custom', uid:uid, c:c, li:cu.li, d:clone(cu.c), d0:clone(cu.c), ps:clone(mc.ps), ps0:clone(mc.ps), aw:clone(mc.aw), sel:null};
     } else {
       var m = X.modsOf(uid, L), base = X.baseName(c.r, uid);
-      pe = {mode:'base', uid:uid, c:c, scope:'p', m0:m, dk:m.dk, dr:m.dr, dn:m.dn, name:m.name || base, base:base};
+      pe = {mode:'base', uid:uid, c:c, scope:'p', m0:m, dk:m.dk, dr:m.dr, dn:m.dn, name:m.name || base, base:base, ps:clone(m.ps), ps0:clone(m.ps), aw:clone(m.aw), sel:null};
     }
     renderPE(); showSheet();
   }
@@ -533,6 +617,59 @@
     if (a === 'close'){ closeSheet(); return; }
     readPE();
     if (a === 'scope'){ pe.scope = t.getAttribute('data-x'); renderPE(); return; }
+    // ---- 세트 하나씩 ----
+    if (a === 'sel'){ var sx = t.getAttribute('data-x'); pe.sel = pe.sel === sx ? null : sx; renderPE(); return; }
+    if (a === 'skg' || a === 'sreps'){
+      var b0 = draftB(), x0 = selChip(b0); if (!x0) return;
+      var aw0 = pe.aw.filter(function(q){ return q.id === pe.sel; })[0], kind0 = stepKind(b0);
+      if (aw0){
+        if (a === 'sreps') aw0.reps = Math.max(1, Math.min(50, aw0.reps + dd));
+        else {
+          var nk = stepKg(kind0, aw0.kg, dd);
+          if (nk == null || !(nk > 0) || (kind0 === 'bar' && nk < 20)){ toast('더 내릴 수 없습니다'); return; }
+          aw0.kg = nk;
+        }
+      } else {
+        var f0 = a === 'skg' ? 'dk' : 'dr', q0 = pe.ps[pe.sel] = pe.ps[pe.sel] || {dk:0, dr:0, off:false};
+        if (Math.abs((q0[f0] || 0) + dd) > 20){ toast(dd < 0 ? '더 내릴 수 없습니다' : '더 올릴 수 없습니다'); return; }
+        q0[f0] = (q0[f0] || 0) + dd;
+        var x1 = selChip();
+        if (!x1 || x1.c.w === x0.c.w){ q0[f0] -= dd; toast(dd < 0 ? '더 내릴 수 없습니다' : '더 올릴 수 없습니다'); return; }
+      }
+      renderPE(); return;
+    }
+    if (a === 'soff'){
+      var b1 = draftB(), x2 = selChip(b1); if (!x2) return;
+      if (isAw(x2.id)) pe.aw = pe.aw.filter(function(q){ return q.id !== x2.id; });
+      else {
+        if (!x2.warm && x2.c.cls !== 'drop' && b1.sets.filter(function(q){ return q.cls !== 'drop'; }).length <= 1){ toast('본세트는 1개 이상 남깁니다'); return; }
+        (pe.ps[x2.id] = pe.ps[x2.id] || {dk:0, dr:0, off:false}).off = true;
+      }
+      pe.sel = null; renderPE(); return;
+    }
+    if (a === 'sback'){ Object.keys(pe.ps).forEach(function(id){ pe.ps[id].off = false; }); renderPE(); return; }
+    if (a === 'warmadd'){
+      var b2 = draftB(); if (!b2) return;
+      // 기본값: 웜업 사다리(첫 본세트까지)에서 가장 크게 뛰는 곳의 가운데. 웜업이 없으면 첫 본세트의 절반.
+      var kind2 = stepKind(b2), first = b2.sets.filter(function(q){ return q.cls !== 'drop'; })[0], fk = first ? X.parse(first.w).kg : null, wk = null;
+      var kgv = function(c){ var pp = X.parse(c.w); return pp.kg != null ? pp.kg : (/빈 봉/.test(pp.kt) ? 20 : null); };
+      var lad = b2.warm.map(kgv).filter(function(v){ return v != null; }), want = (fk || 20) * 0.5;
+      if (fk != null && lad.length){
+        lad.push(fk); var gi = 0;
+        for (var li2=1;li2<lad.length;li2++) if (lad[li2] - lad[li2-1] > lad[gi+1] - lad[gi]) gi = li2 - 1;
+        want = (lad[gi] + lad[gi+1]) / 2;
+      }
+      if (kind2 === 'db') wk = X.DB.reduce(function(bst, v){ return Math.abs(v - want) < Math.abs(bst - want) ? v : bst; }, X.DB[0]);
+      else if (kind2 !== 'bw'){ var st = X.stepOf(kind2); wk = Math.max(kind2 === 'bar' ? 20 : st, Math.round(want / st) * st); }
+      var nid = 'aw' + Date.now().toString(36);
+      pe.aw.push({id:nid, kg:wk, reps:5}); pe.sel = nid; renderPE(); toast('웜업을 넣었습니다. 무게·횟수를 맞추세요'); return;
+    }
+    if (a === 'setadd'){
+      if (pe.mode === 'custom'){ if (pe.d.sets >= 10){ toast('10세트까지입니다'); return; } pe.d.sets++; }
+      else { if (pe.dn >= 5){ toast('세트는 5개까지 더할 수 있습니다'); return; } pe.dn++; }
+      var ns3 = chipsOf(draftB()).filter(function(q){ return !q.warm && q.c.cls !== 'drop'; });
+      pe.sel = ns3.length ? ns3[ns3.length - 1].id : null; renderPE(); return;
+    }
     if (a === 'dk' || a === 'dr' || a === 'dn'){
       var lim = {dk:20, dr:10, dn:5}[a]; pe[a] = Math.max(-lim, Math.min(lim, pe[a] + dd)); renderPE(); return;
     }
@@ -561,17 +698,20 @@
         var nm = pe.name.trim();
         if (!nm){ toast('종목 이름을 넣어 주세요'); return; }
         if (nameTaken(nm)){ toast('이 루틴에 같은 이름의 종목이 있습니다'); return; }
-        var from = curName(), dl2 = draftLayers();
+        var from = curName(), dl2 = draftLayers(), mv = recMoves(from, planB(layersOf(c.r, c.sess)), planB(dl2.list));
+        if (!lostOk(mv)) return;
         S.prog[c.r] = dl2.prog; if (c.sess) c.sess.mods = dl2.sess;
-        var to = X.plan(c.r, c.w, c.v, c.dl, dl2.list).built.filter(function(b){ return b.uid === pe.uid; })[0];
-        if (to) moveRecs(from, to.name);
+        applyMoves(mv, (planB(dl2.list) || {}).name);
         done(pe.scope === 's' && c.sess ? '오늘 운동에만 바꿨습니다' : '앞으로 계속 바뀝니다');
         return;
       }
       if (a === 'reset'){
-        [S.prog[c.r], c.sess && c.sess.mods].forEach(function(L){ if (L && L.ex) delete L.ex[pe.uid]; });
-        var bn = X.plan(c.r, c.w, c.v, c.dl, layersOf(c.r, c.sess)).built.filter(function(b){ return b.uid === pe.uid; })[0];
-        if (bn) moveRecs(curName(), bn.name);
+        var rp = X.layer(clone(S.prog[c.r])), rs = c.sess ? X.layer(clone(c.sess.mods)) : null;
+        delete rp.ex[pe.uid]; if (rs) delete rs.ex[pe.uid];
+        var rl = rs ? [rp, rs] : [rp], mvr = recMoves(curName(), planB(layersOf(c.r, c.sess)), planB(rl));
+        if (!lostOk(mvr)) return;
+        S.prog[c.r] = rp; if (c.sess) c.sess.mods = rs;
+        applyMoves(mvr, (planB(rl) || {}).name);
         done('원래 프로그램대로 돌렸습니다'); return;
       }
       if (a === 'off'){
@@ -595,8 +735,10 @@
           liveLayer(pe.scope).custom[uid] = d;
           done(d.name + ' 추가했습니다' + (pe.scope === 's' && c.sess ? ' (오늘만)' : ''));
         } else {
-          liveLayer(pe.li === 1 ? 's' : 'p').custom[pe.uid] = d;
-          moveRecs(pe.d0.name, d.name);
+          var dl3 = draftLayers(), mv3 = recMoves(pe.d0.name, planB(layersOf(c.r, c.sess)), planB(dl3.list));
+          if (!lostOk(mv3)) return;
+          S.prog[c.r] = dl3.prog; if (c.sess) c.sess.mods = dl3.sess;
+          applyMoves(mv3, d.name);
           done('저장했습니다');
         }
         return;
