@@ -2,7 +2,13 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.5.0';
+  var APPVER = '1.5.1';
+  // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
+  if (!P || !X){
+    var v0 = document.getElementById('view');
+    if (v0) v0.innerHTML = '<div class="card"><h3>앱 파일을 다 받지 못했습니다</h3><div class="muted">기록은 그대로 있습니다. 앱을 완전히 닫았다가 다시 열어 주세요.</div></div>';
+    return;
+  }
   var DB = [3,5,7,9,11,13,15,17,20,24,30,35];
   var RPES = [6,7,7.5,8,8.5,9,9.5,10];
   var RPEHINT = {6:'4개+ 남음', 7:'3개 남음', 7.5:'2~3개', 8:'2개 남음', 8.5:'1~2개', 9:'1개 남음', 9.5:'0~1개', 10:'한계'};
@@ -21,15 +27,54 @@
   }
 
   // ---------- storage (this device only) ----------
+  // 기록 보호
+  //  ① 새 버전이 처음 열릴 때, 백업 불러오기·전체 지우기·보관본 되돌리기 직전에 그때 기록을 보관본으로 남긴다(최근 5개).
+  //  ② 기록을 읽지 못하면 원본을 지우지 않고 보관본으로 옮긴다. 옮기지도 못하면 저장을 멈춘다.
+  //  ③ 저장 공간이 모자라면 오래된 보관본부터 비우고 기록 본체를 저장한다.
+  var SNAP = 'pb8log:snap:', SNAPMAX = 5, frozen = false, loadNote = null;
+  function snapTime(k){ return +k.slice(k.lastIndexOf(':') + 1) || 0; }
+  function snapKeys(){
+    var a = [];
+    try { for (var i=0;i<localStorage.length;i++){ var k = localStorage.key(i); if (k && k.indexOf(SNAP) === 0) a.push(k); } } catch(e){}
+    return a.sort(function(x, y){ return snapTime(x) - snapTime(y); });
+  }
+  function snapshot(why, raw){
+    try {
+      if (raw == null) raw = localStorage.getItem(KEY);
+      if (!raw) return false;
+      try { var pd = JSON.parse(raw); if (pd && Array.isArray(pd.sessions) && !pd.sessions.length) return true; } catch(e){}  // 운동이 하나도 없으면 남길 것이 없다
+      var ks = snapKeys();
+      if (ks.length && localStorage.getItem(ks[ks.length - 1]) === raw) return true;  // 바로 전 보관본과 같으면 또 만들지 않는다
+      localStorage.setItem(SNAP + why.replace(/:/g, '') + ':' + Date.now(), raw);
+      ks = snapKeys().filter(function(k){ return k.indexOf(SNAP + '읽기 실패:') !== 0; });  // 읽지 못한 원본은 자동으로 지우지 않는다
+      while (ks.length > SNAPMAX) localStorage.removeItem(ks.shift());
+      return true;
+    } catch(e){ return false; }
+  }
   function progOf(p){ var a = []; for (var i=0;i<4;i++) a.push(X.layer(Array.isArray(p) ? p[i] : null)); return a; }
   function load(){
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sessions)){ s.prog = progOf(s.prog); return s; } } catch(e){}
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch(e){}
+    if (raw){
+      try { var s = JSON.parse(raw); if (s && Array.isArray(s.sessions)){ s.prog = progOf(s.prog); return s; } } catch(e){}
+      if (snapshot('읽기 실패', raw)) loadNote = '저장된 기록을 읽지 못해 원본을 아래 보관본으로 옮겨 두었습니다. 지우지 말고 Claude에게 알려 주세요.';
+      else { frozen = true; loadNote = '저장된 기록을 읽지 못했습니다. 원본을 지키려고 저장을 멈췄습니다. Claude에게 알려 주세요.'; }
+    }
     return {v:1, sessions:[], active:null, prog:progOf(null)};
   }
   var S = load();
   function save(){
-    try { localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch(e){ toast('저장하지 못했습니다. 저장 공간을 확인하세요.'); }
+    if (frozen){ toast('기록 보호 중이라 저장하지 않았습니다. 설정 탭을 보세요.'); return; }
+    var data = JSON.stringify(S);
+    try { localStorage.setItem(KEY, data); return; } catch(e){}
+    var ks = snapKeys();
+    while (ks.length){ try { localStorage.removeItem(ks.shift()); localStorage.setItem(KEY, data); return; } catch(e2){} }
+    toast('저장하지 못했습니다. 저장 공간을 확인하세요.');
+  }
+  if (S.appver !== APPVER){
+    snapshot((S.appver ? 'v' + S.appver : '이전 버전') + ' → v' + APPVER + ' 업데이트 전');
+    S.appver = APPVER;
+    if (!frozen && localStorage.getItem(KEY) != null) save();
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
 
@@ -277,7 +322,7 @@
       '<li>휴대폰을 바꾸거나 앱을 지우기 전에는 백업 파일을 저장하세요.</li></ul>'+
       '<div class="btns"><button type="button" class="btn primary" data-act="exp-csv">CSV 내보내기</button><button type="button" class="btn" data-act="exp-json">백업 저장</button></div>'+
       '<label class="btn block" style="margin-top:8px;cursor:pointer">백업 불러오기<input type="file" id="impFile" accept="application/json,.json" hidden></label></div>'+
-      progCard()+
+      progCard()+snapCard()+
       '<div class="card"><h3>홈 화면에 설치</h3><ul>'+
       '<li>아이폰: Safari로 이 주소를 열고 공유 버튼 → "홈 화면에 추가".</li>'+
       '<li>안드로이드: Chrome 메뉴 → "앱 설치" 또는 "홈 화면에 추가".</li>'+
@@ -287,6 +332,21 @@
       '<div class="muted" style="font-size:.8rem;text-align:center">파워빌딩 8주 기록 · v'+APPVER+'</div>';
   }
 
+  function snapCard(){
+    var rows = snapKeys().reverse().map(function(k){
+      var why = k.slice(SNAP.length, k.lastIndexOf(':')), raw = localStorage.getItem(k), d = null, n = '';
+      try { d = JSON.parse(raw); } catch(e){}
+      if (d && Array.isArray(d.sessions)){ var sets = 0; d.sessions.forEach(function(x){ sets += Object.keys(x.sets || {}).length; }); n = '운동 '+d.sessions.length+'회 · 세트 '+sets+'개'; }
+      else n = '앱이 읽을 수 없는 원본';
+      var tm = new Date(snapTime(k));
+      return '<div class="offrow"><span><b>'+esc(dlabel(tm)+' '+pad(tm.getHours())+':'+pad(tm.getMinutes()))+'</b> · '+esc(why)+'<br><span class="muted" style="font-size:.82rem">'+esc(n)+'</span></span>'+
+        (d && Array.isArray(d.sessions) ? '<button type="button" class="btn" data-act="snap-restore" data-k="'+esc(k)+'">되돌리기</button>' : '<button type="button" class="btn" data-act="snap-file" data-k="'+esc(k)+'">파일로 저장</button>')+'</div>';
+    });
+    return '<div class="card"><h3>기록 보관본</h3>'+
+      (loadNote ? '<div class="plan" style="color:var(--top);font-weight:600;margin-bottom:8px">'+esc(loadNote)+'</div>' : '')+
+      '<div class="muted" style="font-size:.86rem;margin-bottom:8px">앱이 새 버전으로 바뀔 때, 백업을 불러오거나 전체를 지우기 전에 그때 기록을 이 휴대폰 안에 자동으로 남깁니다(최근 '+SNAPMAX+'개). 홈 화면 아이콘을 지우거나 휴대폰을 바꾸면 이것도 사라지니 백업 파일은 따로 저장하세요.</div>'+
+      (rows.length ? rows.join('') : '<div class="muted" style="font-size:.86rem">아직 보관본이 없습니다.</div>')+'</div>';
+  }
   function progCard(){
     var lines = [];
     S.prog.forEach(function(L, r){
@@ -868,8 +928,9 @@
       try {
         var d = JSON.parse(rd.result);
         if (!d || !Array.isArray(d.sessions)) throw new Error('형식');
-        if (!confirm('백업의 운동 '+d.sessions.length+'회와 프로그램 편집으로 지금 것을 바꿀까요? 지금 기록은 사라집니다.')) return;
-        S = {v:1, sessions:d.sessions, active:(d.active && d.sessions.some(function(s){ return s.id === d.active; })) ? d.active : null, prog:progOf(d.prog)};
+        if (!confirm('백업의 운동 '+d.sessions.length+'회와 프로그램 편집으로 지금 것을 바꿀까요? 지금 기록은 설정의 "기록 보관본"에 하나 남겨 둡니다.')) return;
+        snapshot('백업 불러오기 전'); frozen = false; loadNote = null;
+        S = {v:1, appver:APPVER, sessions:d.sessions, active:(d.active && d.sessions.some(function(s){ return s.id === d.active; })) ? d.active : null, prog:progOf(d.prog)};
         save(); var nu = nextUp(); ui.w = nu.w; ui.r = nu.r; render(); toast('불러왔습니다');
       } catch(err){ toast('백업 파일을 읽지 못했습니다'); }
     };
@@ -926,9 +987,23 @@
     }
     if (a === 'exp-csv'){ saveFile('pb8-log-'+stamp()+'.csv', toCsv(), 'text/csv'); return; }
     if (a === 'exp-json'){ saveFile('pb8-backup-'+stamp()+'.json', JSON.stringify(S), 'application/json'); return; }
+    if (a === 'snap-file'){ var fr = localStorage.getItem(t.getAttribute('data-k')); if (fr) saveFile('pb8-snapshot-'+stamp()+'.json', fr, 'application/json'); return; }
+    if (a === 'snap-restore'){
+      var sk = t.getAttribute('data-k'), sr = localStorage.getItem(sk), sd = null;
+      try { sd = JSON.parse(sr); } catch(e2){}
+      if (!sd || !Array.isArray(sd.sessions)){ toast('이 보관본은 앱이 읽을 수 없습니다. 파일로 저장해 Claude에게 보내 주세요'); return; }
+      if (!confirm('이 보관본(운동 '+sd.sessions.length+'회)으로 되돌릴까요? 지금 기록도 보관본으로 하나 남겨 둡니다.')) return;
+      if (!frozen) snapshot('되돌리기 전');
+      frozen = false; loadNote = null;
+      S = {v:1, appver:APPVER, sessions:sd.sessions, active:(sd.active && sd.sessions.some(function(x){ return x.id === sd.active; })) ? sd.active : null, prog:progOf(sd.prog)};
+      save(); stopRest(); if (active()){ wake(true); ensureTick(); } else wake(false);
+      var nu2 = nextUp(); ui.w = nu2.w; ui.r = nu2.r; ui.hist = null; render(); toast('되돌렸습니다');
+      return;
+    }
     if (a === 'wipe'){
-      if (confirm('모든 기록을 지울까요? 되돌릴 수 없습니다.') && confirm('정말 지울까요?')){
-        S = {v:1, sessions:[], active:null, prog:S.prog}; save(); stopRest(); wake(false); ui.w = 0; ui.r = 0; render(); toast('모두 지웠습니다');
+      if (confirm('모든 기록을 지울까요? 지우기 직전 기록은 설정의 "기록 보관본"에 하나 남습니다.') && confirm('정말 지울까요?')){
+        snapshot('전체 지우기 전');
+        S = {v:1, appver:APPVER, sessions:[], active:null, prog:S.prog}; save(); stopRest(); wake(false); ui.w = 0; ui.r = 0; render(); toast('모두 지웠습니다');
       }
     }
   });
