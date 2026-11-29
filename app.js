@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.4.0';
+  var APPVER = '1.4.1';
   var DB = [3,5,7,9,11,13,15,17,20,24,30,35];
   var RPES = [6,7,7.5,8,8.5,9,9.5,10];
   var RPEHINT = {6:'4개+ 남음', 7:'3개 남음', 7.5:'2~3개', 8:'2개 남음', 8.5:'1~2개', 9:'1개 남음', 9.5:'0~1개', 10:'한계'};
@@ -166,7 +166,7 @@
         '<div class="big">'+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+' <span class="muted" style="font-size:1rem">'+(s.ver === 'wd' ? '평일' : '주말')+' 버전</span></div>'+
         '<div class="sum"><span>본세트 <b>'+done+'</b> / '+c.n+'</span><span>예상 <b>'+P.minParts(pl.tm.tot).all+'</b>분</span></div>'+
         verSeg(s.week, s.routine, s.ver, s.dl, s)+
-        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다. 종목을 바꾸려면 카드의 편집을 누르세요.</div>'+
+        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다. 잘못 적은 세트는 그 칸을 다시 눌러 고칩니다. 종목을 바꾸려면 카드의 편집을 누르세요.</div>'+
         '<button type="button" class="btn primary block" data-act="finish">운동 끝</button></div>'+
         '<div class="card">'+weekInfo(s.week, s.dl)+'</div>'+
         workoutHtml(pl, s, {w:s.week, r:s.routine, v:s.ver});
@@ -211,18 +211,22 @@
     }).join('');
     return '<div class="sum"><span>운동 <b>'+S.sessions.length+'</b>회</span><span>기록한 세트 <b>'+total+'</b>개</span></div><div class="hist">'+rows+'</div>';
   }
+  function keyedRecs(s){ return Object.keys(s.sets).map(function(k){ return {k:k, x:s.sets[k]}; }).sort(function(a, b){ return a.x.at - b.x.at; }); }
   function histDetail(s){
     var by = [], idx = {};
-    sortedRecs(s).forEach(function(x){ if (!(x.ex in idx)){ idx[x.ex] = by.length; by.push({ex:x.ex, list:[]}); } by[idx[x.ex]].list.push(x); });
+    keyedRecs(s).forEach(function(r){ var x = r.x; if (!(x.ex in idx)){ idx[x.ex] = by.length; by.push({ex:x.ex, list:[]}); } by[idx[x.ex]].list.push(r); });
     var body = by.map(function(g){
-      return '<div class="dx">'+esc(g.ex)+'</div>' + g.list.map(function(x){
-        return '<div><span class="muted">'+esc(TYPE[x.t] || '')+'</span> <span class="ds">'+esc(recLabel(x))+'</span>'+(x.rpe != null ? ' · RPE '+x.rpe : '')+(x.plan && x.plan !== recLabel(x) ? ' <span class="muted">(계획 '+esc(x.plan)+')</span>' : '')+'</div>';
+      return '<div class="dx">'+esc(g.ex)+'</div>' + g.list.map(function(r){
+        var x = r.x;
+        return '<button type="button" class="hrec" data-act="hrec" data-id="'+esc(s.id)+'" data-k="'+esc(r.k)+'"><span><span class="muted">'+esc(TYPE[x.t] || '')+'</span> <span class="ds">'+esc(recLabel(x))+'</span>'+(x.rpe != null ? ' · RPE '+x.rpe : '')+
+          (x.plan && x.plan !== recLabel(x) ? ' <span class="muted">(계획 '+esc(x.plan)+')</span>' : '')+(x.fixed ? ' <span class="muted">· 고침</span>' : '')+'</span><span class="pen" aria-hidden="true">고치기</span></button>';
       }).join('');
     }).join('') || '<div class="muted">기록한 세트가 없습니다.</div>';
     var canResume = s.id !== S.active && !S.active;
     return '<button type="button" class="btn" data-act="hback">← 목록</button>'+
       '<div class="card"><h2>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+'</h2>'+
       '<div class="sum"><span>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+'</span><span><b>'+nSets(s)+'</b>세트</span><span><b>'+duration(s)+'</b>분</span></div>'+
+      (nSets(s) ? '<div class="muted" style="font-size:.8rem;margin-bottom:6px">잘못 적은 세트를 누르면 무게·횟수·RPE를 고치거나 지울 수 있습니다.</div>' : '')+
       '<div class="det">'+body+'</div></div>'+
       '<div class="btns">'+(canResume ? '<button type="button" class="btn" data-act="hresume" data-id="'+esc(s.id)+'">이어서 기록</button>' : '<span></span>')+
       '<button type="button" class="btn danger" data-act="hdel" data-id="'+esc(s.id)+'">이 기록 지우기</button></div>';
@@ -329,13 +333,27 @@
     renderSheet();
     $('sheetBg').hidden = false; $('sheet').hidden = false;
   }
+  function openRecEditor(sid, key){
+    var s = byId(sid); if (!s) return;
+    var rec = s.sets[key]; if (!rec) return;
+    var k = key.slice(key.lastIndexOf('|') + 1), b = null;
+    try { b = plan(s.week, s.routine, s.ver, s.dl, s).built.filter(function(x){ return x.name === rec.ex; })[0]; } catch(e){}
+    var kind = b ? stepKind(b) : (rec.kgText === 'BW' ? 'bw' : (/데드|스쿼트/.test(rec.ex) ? 'bar' : stepKind({name:rec.ex})));
+    var same = keyedRecs(s).filter(function(r){ return r.x.ex === rec.ex && (r.x.t === 'warm') === (rec.t === 'warm'); });
+    var nth = same.map(function(r){ return r.k; }).indexOf(key) + 1;
+    ed = {sid:sid, name:rec.ex, k:k, key:key, kind:kind, kgText:(kind === 'bw' ? 'BW' : (rec.kgText || '')), warm:rec.t === 'warm', exists:true,
+      f:{c:{w:rec.plan || '', cls:rec.t, sub:''}}, kg:rec.kg, reps:rec.reps, rpe:rec.rpe,
+      lab:'저장한 기록 고치기 · '+(rec.t === 'warm' ? '웜업 '+nth+'번째' : nth+'번째 세트 · '+(TYPE[rec.t] || ''))+' · '+dlabel(rec.at)};
+    renderSheet();
+    $('sheetBg').hidden = false; $('sheet').hidden = false;
+  }
   function renderSheet(){
-    var j = +ed.k.slice(1), lab = ed.warm ? '웜업 '+(j+1)+'/'+ed.f.n : (ed.f.c.cls === 'drop' ? '드랍 · 쉬지 않고 실패 직전까지' : ((ed.f.c.sub ? ed.f.c.sub + ' · ' : '') + (j+1)+'/'+ed.f.n+'세트'));
+    var j = +ed.k.slice(1), lab = ed.lab ? ed.lab : ed.warm ? '웜업 '+(j+1)+'/'+ed.f.n : (ed.f.c.cls === 'drop' ? '드랍 · 쉬지 않고 실패 직전까지' : ((ed.f.c.sub ? ed.f.c.sub + ' · ' : '') + (j+1)+'/'+ed.f.n+'세트'));
     var hint = ed.kind === 'bw' ? '맨몸이면 비워 두세요' : (ed.kind === 'db' ? '덤벨 무게 단위로 이동' : (ed.kind === 'bar' ? '5kg 단위' : '2.5kg 단위'));
     if (ed.kind !== 'bw' && ed.kgText && !/^[\d.]+$/.test(ed.kgText)) hint = '계획 "'+ed.kgText+'": 실제 kg를 넣으세요';
     var rpe = ed.warm ? '' : '<div><div class="step-l"><span>RPE (몇 개 더 할 수 있었나)</span><span>선택</span></div><div class="rpes">'+
       RPES.map(function(x){ return '<button type="button" data-ed="rpe" data-x="'+x+'" aria-pressed="'+(ed.rpe === x)+'">'+x+'<small>'+RPEHINT[x]+'</small></button>'; }).join('')+'</div></div>';
-    $('sheet').innerHTML = '<h2 id="shTitle">'+esc(ed.name)+'</h2><div class="plan">'+esc(lab)+' · 계획 <b>'+esc(ed.f.c.w)+'</b></div>'+
+    $('sheet').innerHTML = '<h2 id="shTitle">'+esc(ed.name)+'</h2><div class="plan">'+esc(lab)+(ed.f.c.w ? ' · 계획 <b>'+esc(ed.f.c.w)+'</b>' : '')+'</div>'+
       '<div><div class="step-l"><span>무게 (kg)</span><span>'+esc(hint)+'</span></div><div class="step"><button type="button" data-ed="kg" data-d="-1" aria-label="무게 내리기">−</button>'+
       '<input id="edKg" type="text" inputmode="decimal" autocomplete="off" value="'+(ed.kg != null ? fmtKg(ed.kg) : '')+'" placeholder="'+esc(ed.kind === 'bw' ? 'BW' : (ed.kgText || ''))+'" aria-label="무게">'+
       '<button type="button" data-ed="kg" data-d="1" aria-label="무게 올리기">+</button></div></div>'+
@@ -360,15 +378,22 @@
     if (a === 'kg'){ ed.kg = stepKg(ed.kind, ed.kg, +t.getAttribute('data-d')); $('edKg').value = ed.kg != null ? fmtKg(ed.kg) : ''; return; }
     if (a === 'r'){ ed.reps = Math.max(0, (ed.reps || 0) + (+t.getAttribute('data-d'))); $('edReps').value = ed.reps; return; }
     if (a === 'rpe'){ var x = +t.getAttribute('data-x'); ed.rpe = ed.rpe === x ? null : x; renderSheet(); return; }
-    var s = active(); if (!s){ closeSheet(); return; }
-    var key = ed.name+'|'+ed.k;
-    if (a === 'del'){ delete s.sets[key]; save(); closeSheet(); render(); return; }
+    var s = ed.sid ? byId(ed.sid) : active(); if (!s){ closeSheet(); return; }
+    var key = ed.key || (ed.name+'|'+ed.k), old = s.sets[key];
+    if (a === 'del'){
+      var fromHist = !!ed.sid;
+      if (fromHist && !confirm('이 세트 기록을 지울까요?')) return;
+      delete s.sets[key]; save(); closeSheet(); render(); if (fromHist) toast('지웠습니다'); return;
+    }
     if (a === 'save'){
       if (ed.reps == null){ toast('횟수를 넣어 주세요'); return; }
       var kgVal = $('edKg').value.trim();
       if (kgVal !== '' && isNaN(parseFloat(kgVal.replace(',', '.')))){ toast('무게는 숫자로 넣어 주세요'); return; }
-      s.sets[key] = {ex:ed.name, t:ed.f.c.cls, plan:ed.f.c.w, kg:ed.kg, kgText:(ed.kg == null ? (ed.kind === 'bw' ? 'BW' : ed.kgText) : ''), reps:ed.reps, rpe:ed.warm ? null : ed.rpe, at:Date.now()};
+      var nr = {ex:ed.name, t:ed.f.c.cls, plan:ed.f.c.w, kg:ed.kg, kgText:(ed.kg == null ? (ed.kind === 'bw' ? 'BW' : ed.kgText) : ''), reps:ed.reps, rpe:ed.warm ? null : ed.rpe, at:Date.now()};
+      if (old){ nr.at = old.at; nr.t = old.t; nr.plan = old.plan; nr.ex = old.ex; if (recLabel(old) !== recLabel(nr) || old.rpe !== nr.rpe) nr.fixed = Date.now(); else if (old.fixed) nr.fixed = old.fixed; }
+      s.sets[key] = nr;
       save();
+      if (ed.sid){ closeSheet(); render(); toast('고쳤습니다'); return; }
       var fresh = !ed.exists, sec = restAfter(ed.pl, ed.f.i, ed.k), nm = ed.name, keepEd = ed;
       closeSheet(); render();
       if (fresh){
@@ -742,6 +767,7 @@
     if (a === 'finish'){ finishSession(); return; }
     if (a === 'hopen'){ ui.hist = t.getAttribute('data-id'); render(); window.scrollTo(0, 0); return; }
     if (a === 'hback'){ ui.hist = null; render(); return; }
+    if (a === 'hrec'){ openRecEditor(t.getAttribute('data-id'), t.getAttribute('data-k')); return; }
     if (a === 'hresume'){
       var r = byId(t.getAttribute('data-id'));
       if (r && !S.active){ r.end = null; S.active = r.id; save(); ui.hist = null; ui.tab = 'today'; wake(true); ensureTick(); render(); window.scrollTo(0, 0); }

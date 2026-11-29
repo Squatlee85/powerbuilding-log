@@ -122,6 +122,8 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .det{display:grid;gap:4px;font-size:.88rem}
 .det .dx{font-weight:700;margin-top:6px}
 .det .ds{font-family:var(--display);font-size:1.05rem}
+.hrec{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;border:0;border-bottom:1px solid var(--line);background:none;padding:7px 2px;min-height:40px;font-size:.88rem}
+.hrec .pen{font-size:.74rem;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 8px;white-space:nowrap}
 
 table{border-collapse:collapse;width:100%;font-size:.86rem}
 th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
