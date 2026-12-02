@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.5.1';
+  var APPVER = '1.6.0';
   // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
   if (!P || !X){
     var v0 = document.getElementById('view');
@@ -151,8 +151,8 @@
   }
 
   // ---------- rendering ----------
-  function chipHtml(c, name, k, rec, live){
-    var label = c.w, sub = c.sub || '', cls = 'chip ' + c.cls;
+  function chipHtml(c, name, k, rec, live, mark){
+    var label = c.w, sub = c.sub || '', cls = 'chip ' + c.cls + (mark || '');
     if (rec){
       label = recLabel(rec);
       sub = rec.rpe != null ? 'RPE '+rec.rpe : (c.sub || '');
@@ -168,12 +168,13 @@
     return '<ol class="list">' + pl.built.map(function(b, i){
       var it = pl.items[i], live = !!sess;
       var rec = function(k){ return sess ? sess.sets[b.name+'|'+k] : null; };
+      var mark = function(k){ var key = b.name+'|'+k; return (cx.nk === key ? ' nx' : '') + (sess && sess.skip && sess.skip[key] && !sess.sets[key] ? ' skip' : ''); };
       var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.isTop ? '<span class="tag main">탑세트</span>' : '') + (b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '') +
         (b.added ? '<span class="tag ed">직접 추가</span>' : (b.edP ? '<span class="tag ed">수정됨</span>' : '')) + (b.edS ? '<span class="tag ed">오늘만</span>' : '');
       var pm = pl.tm.per[i];
       var minsTxt = pm.pairOf !== undefined ? '' : P.mins(P.secsOf(pm.t)) + '분';
-      var warm = b.warm.length ? '<div class="row"><span class="rl">웜업</span>' + b.warm.map(function(c, j){ return chipHtml(c, b.name, 'w'+j, rec('w'+j), live); }).join('') + '</div>' : '';
-      var main = '<div class="row">' + (b.warm.length ? '<span class="rl">본세트</span>' : '') + b.sets.map(function(c, j){ return chipHtml(c, b.name, 's'+j, rec('s'+j), live); }).join('') + '</div>';
+      var warm = b.warm.length ? '<div class="row"><span class="rl">웜업</span>' + b.warm.map(function(c, j){ return chipHtml(c, b.name, 'w'+j, rec('w'+j), live, mark('w'+j)); }).join('') + '</div>' : '';
+      var main = '<div class="row">' + (b.warm.length ? '<span class="rl">본세트</span>' : '') + b.sets.map(function(c, j){ return chipHtml(c, b.name, 's'+j, rec('s'+j), live, mark('s'+j)); }).join('') + '</div>';
       var last = lastFor(b.name, sess && sess.id);
       var lastH = last ? '<div class="last">지난번 '+esc(last.date)+' · <span class="num">'+esc(last.txt)+'</span></div>' : '';
       var notes = [b.tip, b.note].filter(Boolean);
@@ -188,11 +189,12 @@
       '<div class="btns"><button type="button" class="btn" data-act="padd">+ 종목 추가</button>'+
       (off.length ? '<button type="button" class="btn" data-act="poff">뺀 종목 '+off.length+'개</button>' : '<span></span>')+'</div>';
   }
-  function weekInfo(w, dl){
+  function weekLine(w, dl){
     var wk = P.WEEKS[w];
-    return '<div class="weekline"><b>'+(w+1)+'주차 · '+esc(dl ? '디로드' : wk.ph)+'</b> <span class="muted">'+esc(dl ? '세트 약 2/3 · RIR 3' : wk.meta)+'</span></div>'+
-      '<div class="muted" style="font-size:.86rem">'+esc(dl ? '메인은 가벼운 무게로 3세트, 보조는 3주차 무게로 2세트만 하고 반복을 3개씩 줄입니다.' : wk.note)+'</div>';
+    return '<div class="weekline"><b>'+(w+1)+'주차 · '+esc(dl ? '디로드' : wk.ph)+'</b> <span class="muted">'+esc(dl ? '세트 약 2/3 · RIR 3' : wk.meta)+'</span></div>';
   }
+  function weekNote(w, dl){ return dl ? '메인은 가벼운 무게로 3세트, 보조는 3주차 무게로 2세트만 하고 반복을 3개씩 줄입니다.' : P.WEEKS[w].note; }
+  function weekInfo(w, dl){ return weekLine(w, dl) + '<div class="muted" style="font-size:.86rem">'+esc(weekNote(w, dl))+'</div>'; }
   function verSeg(w, r, v, dl, sess){
     return '<div class="seg" role="group" aria-label="평일·주말 버전">'+
       '<button type="button" data-act="ver" data-v="wd" aria-pressed="'+(v === 'wd')+'">평일 버전 <small>'+minutes(w, r, 'wd', dl, sess)+'분</small></button>'+
@@ -201,20 +203,142 @@
   function mainSets(b){ return b.sets.filter(function(c){ return c.cls !== 'drop'; }); }
   function countOf(pl){ var n = 0, warm = 0; pl.built.forEach(function(b){ n += mainSets(b).length; warm += b.warm.length; }); return {n:n, warm:warm}; }
 
+  // ---------- 지금 할 세트 ----------
+  // 순서: 종목 순서대로 웜업 → 본세트. 슈퍼세트는 두 종목 웜업을 먼저 하고 세트를 번갈아 한다.
+  // 드랍은 바로 앞 세트에 붙여 한 묶음으로 다룬다(restAfter와 같은 흐름).
+  function seqOf(pl){
+    var out = [], B = pl.built;
+    function add(i, k){ var b = B[i], c = (k.charAt(0) === 'w' ? b.warm : b.sets)[+k.slice(1)]; out.push({i:i, k:k, b:b, c:c, key:b.name+'|'+k}); }
+    function groups(b){ var g = []; b.sets.forEach(function(c, j){ if (c.cls === 'drop' && g.length) g[g.length-1].push(j); else g.push([j]); }); return g; }
+    function one(i){ B[i].warm.forEach(function(c, j){ add(i, 'w'+j); }); B[i].sets.forEach(function(c, j){ add(i, 's'+j); }); }
+    for (var i=0;i<B.length;i++){
+      var ss = pl.items[i].ss;
+      if (!(ss && ss.slice(-1) === '1' && B[i+1])){ one(i); continue; }
+      var a = i, b = i+1, ga = groups(B[a]), gb = groups(B[b]);
+      B[a].warm.forEach(function(c, j){ add(a, 'w'+j); });
+      B[b].warm.forEach(function(c, j){ add(b, 'w'+j); });
+      for (var g=0;g<Math.max(ga.length, gb.length);g++){
+        (ga[g] || []).forEach(function(j){ add(a, 's'+j); });
+        (gb[g] || []).forEach(function(j){ add(b, 's'+j); });
+      }
+      i++;
+    }
+    return out;
+  }
+  // 가장 최근에 기록(또는 건너뛰기)한 세트 뒤에서, 아직 안 한 첫 세트. 없으면 앞쪽에서 다시 찾는다.
+  function nextSet(s, pl){
+    var q = seqOf(pl), sk = s.skip || {}, last = -1, at = 0;
+    q.forEach(function(x, n){ var r = s.sets[x.key], t = r ? r.at : (+sk[x.key] || 0); if (t > at){ at = t; last = n; } });
+    function open(x){ return !s.sets[x.key] && !sk[x.key]; }
+    for (var n=last+1;n<q.length;n++) if (open(q[n])) return q[n];
+    for (n=0;n<=last;n++) if (open(q[n])) return q[n];
+    return null;
+  }
+  function lastSame(key, t, exclude){
+    for (var i=S.sessions.length-1;i>=0;i--){
+      var s = S.sessions[i], r = s.sets[key];
+      if (s.id !== exclude && r && r.t === t) return r;
+    }
+    return null;
+  }
+  function setLab(x){
+    var b = x.b, j = +x.k.slice(1);
+    if (x.k.charAt(0) === 'w') return '웜업 '+(j+1)+'/'+b.warm.length;
+    if (x.c.cls === 'drop') return '드랍 · 쉬지 않고 실패 직전까지';
+    var n = b.sets.slice(0, j+1).filter(function(c){ return c.cls !== 'drop'; }).length;
+    return (x.c.sub ? x.c.sub + ' · ' : '') + n+'/'+mainSets(b).length+'세트';
+  }
+  function nextLabel(x){ return '다음 · '+x.b.name+' '+x.c.w+(x.k.charAt(0) === 'w' ? ' 웜업' : (x.c.cls === 'drop' ? ' 드랍' : '')); }
+  // 카드의 무게·횟수(계획값에서 시작, 다음 세트가 바뀌면 다시 계획값)
+  function curFor(s, x){
+    var u = ui.cur;
+    if (u && u.sid === s.id && u.key === x.key && u.plan === x.c.w) return u;
+    var p = parseW(x.c.w), kind = stepKind(x.b), last = lastSame(x.key, x.c.cls, s.id);
+    ui.cur = {sid:s.id, key:x.key, plan:x.c.w, kind:kind, kgText:(kind === 'bw' ? 'BW' : p.kgText), kg:(kind === 'bw' ? null : p.kg),
+      reps:(p.reps != null ? p.reps : (last ? last.reps : (x.c.reps || null)))};
+    return ui.cur;
+  }
+  function kgShow(u){ return u.kg != null ? fmtKg(u.kg) : (u.kgText || '—'); }
+  function repsShow(u){ return u.reps != null ? String(u.reps) : '—'; }
+  function nowCard(s, pl, x){
+    if (!x){
+      ui.cur = null;
+      var nsk = seqOf(pl).filter(function(y){ return !s.sets[y.key] && s.skip && s.skip[y.key]; }).length;
+      return '<div class="card now"><div class="lab">지금 할 세트</div><div class="nm">모든 세트를 기록했습니다</div>'+
+        (nsk ? '<div class="muted" style="font-size:.84rem">건너뛴 세트 '+nsk+'개는 아래 목록에서 그 칸을 눌러 기록할 수 있습니다.</div>' : '')+
+        '<button type="button" class="btn primary block" data-act="finish">운동 끝</button></div>';
+    }
+    var u = curFor(s, x), cls = x.c.cls, warm = x.k.charAt(0) === 'w', noRpe = warm || cls === 'drop', firm = cls === 'top' || cls === 'test';
+    var last = lastSame(x.key, cls, s.id), b = x.b;
+    var openEd = ' data-act="chip" data-name="'+esc(b.name)+'" data-k="'+x.k+'"';
+    var box = function(act, id, val, label, unit){
+      return '<div><div class="step-l"><span>'+label+'</span><span>'+unit+'</span></div><div class="step sm">'+
+        '<button type="button" data-act="'+act+'" data-d="-1" aria-label="'+label+' 내리기">−</button>'+
+        '<button type="button" class="val num" id="'+id+'"'+openEd+' aria-label="'+label+' 직접 입력">'+esc(val)+'</button>'+
+        '<button type="button" data-act="'+act+'" data-d="1" aria-label="'+label+' 올리기">+</button></div></div>';
+    };
+    var kgUnit = u.kind === 'db' ? '덤벨 단위' : (u.kind === 'bar' ? '5kg' : '2.5kg');
+    var steps = '<div class="nstep'+(u.kind === 'bw' ? ' one' : '')+'">'+(u.kind === 'bw' ? '' : box('nkg', 'nKg', kgShow(u), '무게', kgUnit))+box('nreps', 'nReps', repsShow(u), '횟수', '못 들었으면 0')+'</div>';
+    var rpe = noRpe ? '' : '<div><div class="step-l"><span>'+(firm ? '<b>RPE를 누르면 바로 저장</b>' : 'RPE를 누르면 그 값으로 저장')+'</span><span>'+(firm ? '' : '선택')+'</span></div><div class="rpes">'+
+      RPES.map(function(r){ return '<button type="button" data-act="nrpe" data-x="'+r+'">'+r+'<small>'+RPEHINT[r]+'</small></button>'; }).join('')+'</div></div>';
+    return '<div class="card now" data-cls="'+cls+'">'+
+      '<div class="now-h"><span class="lab">지금 할 세트</span><span class="kind">'+esc(setLab(x))+'</span></div>'+
+      '<div class="nm">'+esc(b.name)+(b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '')+'</div>'+
+      '<div class="pl">계획 <b class="num">'+esc(x.c.w)+'</b>'+(last ? ' · 지난번 <span class="num">'+esc(recLabel(last) + (last.rpe != null ? ' @'+last.rpe : ''))+'</span> <span class="muted">'+esc(dlabel(last.at))+'</span>' : '')+'</div>'+
+      steps + rpe +
+      '<div class="btns"><button type="button" class="btn" data-act="nskip">건너뛰기</button>'+
+      '<button type="button" class="btn'+(firm ? '' : ' primary')+'" data-act="ndone">'+(firm ? 'RPE 없이 완료' : '완료')+'</button></div></div>';
+  }
+  function makeRec(o, old){
+    var nr = {ex:o.ex, t:o.t, plan:o.plan, kg:o.kg, kgText:(o.kg == null ? o.kgText : ''), reps:o.reps, rpe:o.rpe, at:Date.now()};
+    if (old){ nr.at = old.at; nr.t = old.t; nr.plan = old.plan; nr.ex = old.ex; if (recLabel(old) !== recLabel(nr) || old.rpe !== nr.rpe) nr.fixed = Date.now(); else if (old.fixed) nr.fixed = old.fixed; }
+    return nr;
+  }
+  // 새 세트를 적은 뒤: 휴식 시작(다음 세트 이름과 함께), 드랍·짝 종목은 바로 이어 하라고 알림
+  function afterLog(s, pl, f){
+    var sec = restAfter(pl, f.i, f.k), nx = nextSet(s, pl);
+    render();
+    if (!nx){ stopRest(); toast('모든 세트를 기록했습니다'); return; }
+    if (sec > 0){ startRest(sec, nextLabel(nx)); return; }
+    var d = f.b.sets[+f.k.slice(1)+1];
+    toast(f.k.charAt(0) === 's' && d && d.cls === 'drop' ? '바로 드랍: '+d.w.split('×')[0]+'kg' : '바로 짝 종목으로');
+  }
+  function logNow(rpe){
+    var s = active(); if (!s) return;
+    var pl = plan(s.week, s.routine, s.ver, s.dl, s), x = nextSet(s, pl), u = ui.cur;
+    if (!x || !u || u.key !== x.key){ render(); return; }
+    if (u.reps == null){ toast('횟수를 넣어 주세요'); return; }
+    var noRpe = x.k.charAt(0) === 'w' || x.c.cls === 'drop';
+    s.sets[x.key] = makeRec({ex:x.b.name, t:x.c.cls, plan:x.c.w, kg:u.kg, kgText:u.kgText, reps:u.reps, rpe:noRpe ? null : rpe}, null);
+    if (s.skip) delete s.skip[x.key];
+    ui.cur = null; save();
+    afterLog(s, pl, x);
+  }
+  function skipNow(){
+    var s = active(); if (!s) return;
+    var x = nextSet(s, plan(s.week, s.routine, s.ver, s.dl, s)); if (!x) return;
+    s.skip = s.skip || {}; s.skip[x.key] = Date.now(); ui.cur = null; save(); render();
+    toast('건너뛰었습니다. 목록에서 그 칸을 누르면 다시 적을 수 있습니다');
+  }
+
   function renderToday(){
     var s = active();
     if (s){
-      var pl = plan(s.week, s.routine, s.ver, s.dl, s), c = countOf(pl), done = 0;
+      var pl = plan(s.week, s.routine, s.ver, s.dl, s), c = countOf(pl), done = 0, nx = nextSet(s, pl);
       pl.built.forEach(function(b){ b.sets.forEach(function(x, j){ if (x.cls !== 'drop' && s.sets[b.name+'|s'+j]) done++; }); });
+      if (rest) rest.label = nx ? nextLabel(nx) : '모든 세트를 기록했습니다';
       $('barTitle').textContent = 'W'+(s.week+1)+' · '+(s.routine+1)+' '+P.DAYS[s.routine].title;
-      return '<div class="card next"><div class="lab">진행 중 · '+esc(dlabel(s.start))+' 시작</div>'+
+      return nowCard(s, pl, nx)+
+        '<div class="card next"><div class="lab">진행 중 · '+esc(dlabel(s.start))+' 시작</div>'+
         '<div class="big">'+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+' <span class="muted" style="font-size:1rem">'+(s.ver === 'wd' ? '평일' : '주말')+' 버전</span></div>'+
         '<div class="sum"><span>본세트 <b>'+done+'</b> / '+c.n+'</span><span>예상 <b>'+P.minParts(pl.tm.tot).all+'</b>분</span></div>'+
         verSeg(s.week, s.routine, s.ver, s.dl, s)+
-        '<div class="muted" style="font-size:.82rem">세트 칸을 누르면 무게·횟수·RPE를 적습니다. 저장하면 휴식 타이머가 시작됩니다. 잘못 적은 세트는 그 칸을 다시 눌러 고칩니다. 세트·웜업을 더하거나 빼려면 카드의 편집을 누르세요.</div>'+
-        '<button type="button" class="btn primary block" data-act="finish">운동 끝</button></div>'+
-        '<div class="card">'+weekInfo(s.week, s.dl)+'</div>'+
-        workoutHtml(pl, s, {w:s.week, r:s.routine, v:s.ver});
+        weekLine(s.week, s.dl)+
+        '<details class="fold"><summary>이번 주 설명</summary>'+esc(weekNote(s.week, s.dl))+'</details>'+
+        '<details class="fold"><summary>사용법</summary>맨 위 카드가 지금 할 세트입니다. 계획대로 했으면 완료를 한 번 누르면 저장되고 휴식이 시작됩니다. 본세트는 RPE 버튼을 누르면 그 RPE로 바로 저장됩니다. '+
+          '무게·횟수가 계획과 다르면 −/+로 맞추거나 숫자를 눌러 직접 넣습니다. 다른 세트를 적거나 고치려면 아래 목록의 세트 칸을 누릅니다. 세트·웜업을 더하거나 빼려면 종목 카드의 편집을 누르세요.</details>'+
+        '<button type="button" class="btn block" data-act="finish">운동 끝</button></div>'+
+        workoutHtml(pl, s, {w:s.week, r:s.routine, v:s.ver, nk:nx ? nx.key : null});
     }
     $('barTitle').textContent = '파워빌딩 8주';
     var w = ui.w, r = ui.r, v = ui.v, dl = (w === 3 && ui.dl), nu = nextUp(), done = doneIn(w);
@@ -389,9 +513,11 @@
     if (!s){ toast('운동 시작을 누르면 기록할 수 있습니다'); return; }
     var pl = plan(s.week, s.routine, s.ver, s.dl, s), f = findChip(pl, name, k);
     if (!f) return;
-    var p = parseW(f.c.w), rec = s.sets[name+'|'+k], kind = stepKind(f.b);
+    var p = parseW(f.c.w), rec = s.sets[name+'|'+k], kind = stepKind(f.b), u = ui.cur;
+    var cu = !rec && u && u.sid === s.id && u.key === name+'|'+k && u.plan === f.c.w ? u : null;  // 카드에서 맞춘 숫자를 이어받는다
     ed = {name:name, k:k, pl:pl, f:f, kind:kind, kgText:(kind === 'bw' ? 'BW' : p.kgText), warm:k.charAt(0) === 'w', exists:!!rec,
-      kg: rec ? rec.kg : p.kg, reps: rec ? rec.reps : p.reps, rpe: rec ? rec.rpe : null};
+      skipped:!rec && !!(s.skip && s.skip[name+'|'+k]),
+      kg: rec ? rec.kg : (cu ? cu.kg : p.kg), reps: rec ? rec.reps : (cu ? cu.reps : p.reps), rpe: rec ? rec.rpe : null};
     renderSheet();
     $('sheetBg').hidden = false; $('sheet').hidden = false;
   }
@@ -424,7 +550,8 @@
       '<button type="button" data-ed="r" data-d="1" aria-label="횟수 올리기">+</button></div></div>'+
       rpe+
       '<div class="btns"><button type="button" class="btn" data-ed="close">닫기</button><button type="button" class="btn primary" data-ed="save">저장</button></div>'+
-      (ed.exists ? '<button type="button" class="btn danger block" data-ed="del">이 세트 기록 지우기</button>' : '');
+      (ed.exists ? '<button type="button" class="btn danger block" data-ed="del">이 세트 기록 지우기</button>' : '')+
+      (ed.skipped ? '<button type="button" class="btn block" data-ed="unskip">건너뛰기 취소 (지금 할 세트로 되돌리기)</button>' : '');
   }
   function readInputs(){
     var kv = $('edKg').value.trim().replace(',', '.'), rv = $('edReps').value.trim();
@@ -447,21 +574,18 @@
       if (fromHist && !confirm('이 세트 기록을 지울까요?')) return;
       delete s.sets[key]; save(); closeSheet(); render(); if (fromHist) toast('지웠습니다'); return;
     }
+    if (a === 'unskip'){ if (s.skip) delete s.skip[key]; save(); closeSheet(); render(); return; }
     if (a === 'save'){
       if (ed.reps == null){ toast('횟수를 넣어 주세요'); return; }
       var kgVal = $('edKg').value.trim();
       if (kgVal !== '' && isNaN(parseFloat(kgVal.replace(',', '.')))){ toast('무게는 숫자로 넣어 주세요'); return; }
-      var nr = {ex:ed.name, t:ed.f.c.cls, plan:ed.f.c.w, kg:ed.kg, kgText:(ed.kg == null ? (ed.kind === 'bw' ? 'BW' : ed.kgText) : ''), reps:ed.reps, rpe:ed.warm ? null : ed.rpe, at:Date.now()};
-      if (old){ nr.at = old.at; nr.t = old.t; nr.plan = old.plan; nr.ex = old.ex; if (recLabel(old) !== recLabel(nr) || old.rpe !== nr.rpe) nr.fixed = Date.now(); else if (old.fixed) nr.fixed = old.fixed; }
-      s.sets[key] = nr;
+      s.sets[key] = makeRec({ex:ed.name, t:ed.f.c.cls, plan:ed.f.c.w, kg:ed.kg, kgText:(ed.kind === 'bw' ? 'BW' : ed.kgText), reps:ed.reps, rpe:ed.warm ? null : ed.rpe}, old);
+      if (!ed.sid && s.skip) delete s.skip[key];
       save();
       if (ed.sid){ closeSheet(); render(); toast('고쳤습니다'); return; }
-      var fresh = !ed.exists, sec = restAfter(ed.pl, ed.f.i, ed.k), nm = ed.name, keepEd = ed;
-      closeSheet(); render();
-      if (fresh){
-        if (sec > 0) startRest(sec, nm);
-        else { var nx = keepEd.f.b.sets[+keepEd.k.slice(1)+1]; toast(keepEd.k.charAt(0) === 's' && nx && nx.cls === 'drop' ? '바로 드랍: '+nx.w.split('×')[0]+'kg' : '바로 짝 종목으로'); }
-      }
+      var fresh = !ed.exists, pl0 = ed.pl, f0 = {i:ed.f.i, k:ed.k, b:ed.f.b};
+      closeSheet();
+      if (fresh) afterLog(s, pl0, f0); else render();
     }
   });
   $('sheetBg').addEventListener('click', closeSheet);
@@ -826,7 +950,8 @@
     $('barRight').textContent = a ? clock((Date.now() - a.start) / 1000) : '';
     if (!rest){ if (!a && timer){ clearInterval(timer); timer = null; } return; }
     var left = (rest.end - Date.now()) / 1000;
-    $('restLabel').textContent = left > 0 ? '휴식 · '+rest.label : '휴식 끝 · 다음 세트';
+    $('restLabel').textContent = left > 0 ? '휴식' : '휴식 끝';
+    var rn = $('restNext'); if (rn) rn.textContent = rest.label || '';
     $('restClock').textContent = (left < 0 ? '+' : '') + clock(Math.abs(left) + (left > 0 ? 0.999 : 0));
     $('restProg').style.width = Math.min(100, Math.max(0, 100 - left / rest.total * 100)) + '%';
     if (left <= 0 && !rest.beeped){ rest.beeped = true; $('restbar').classList.add('over'); beep(); }
@@ -949,6 +1074,19 @@
     var t = e.target.closest('[data-act]'); if (!t) return;
     var a = t.getAttribute('data-act'), s = active();
     if (a === 'chip'){ openEditor(t.getAttribute('data-name'), t.getAttribute('data-k')); return; }
+    if (a === 'nkg' || a === 'nreps'){
+      var u = ui.cur, d = +t.getAttribute('data-d'); if (!u) return;
+      if (a === 'nkg') u.kg = stepKg(u.kind, u.kg != null ? u.kg : (u.kind === 'bar' && /빈 봉/.test(u.kgText) ? 20 : null), d);
+      else u.reps = Math.max(0, (u.reps || 0) + d);
+      var el = $(a === 'nkg' ? 'nKg' : 'nReps'); if (el) el.textContent = a === 'nkg' ? kgShow(u) : repsShow(u);
+      return;
+    }
+    if (a === 'nrpe' || a === 'ndone' || a === 'nskip'){
+      if (Date.now() < (ui.lock || 0)) return;  // 연속 두 번 눌러 다음 세트까지 적히는 일을 막는다
+      ui.lock = Date.now() + 700;
+      if (a === 'nskip') skipNow(); else logNow(a === 'nrpe' ? +t.getAttribute('data-x') : null);
+      return;
+    }
     if (a === 'pe'){ openPE(t.getAttribute('data-uid')); return; }
     if (a === 'padd'){ openAdd(); return; }
     if (a === 'poff'){ openOff(); return; }
@@ -1021,5 +1159,5 @@
 
   if (active()){ wake(true); ensureTick(); }
   render();
-  window.PBAPP = {state:function(){ return S; }, ui:ui, csv:toCsv};
+  window.PBAPP = {state:function(){ return S; }, ui:ui, csv:toCsv, seq:seqOf, next:nextSet, plan:plan};
 })();

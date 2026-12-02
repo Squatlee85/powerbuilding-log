@@ -113,6 +113,28 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .chip.acc.on{--c:var(--muted)}
 .chip.miss .w{color:var(--top)}
 .chip[disabled]{cursor:default}
+.chip.nx{outline:3px solid var(--ink);outline-offset:2px}
+.chip.skip{opacity:.45}
+.chip.skip .w{text-decoration:line-through}
+
+/* 지금 할 세트 카드 */
+.now{--c:var(--ink);display:grid;gap:10px;border-left:6px solid var(--c)}
+.now[data-cls="top"]{--c:var(--top)}
+.now[data-cls="back"]{--c:var(--back)}
+.now[data-cls="warm"]{--c:var(--warm)}
+.now[data-cls="test"]{--c:var(--test)}
+.now[data-cls="drop"],.now[data-cls="acc"]{--c:var(--muted)}
+.now-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.now-h .kind{font-size:.8rem;font-weight:700;color:var(--c);text-align:right}
+.now .nm{font-size:1.3rem;font-weight:800;line-height:1.25}
+.now .pl{font-size:.88rem}
+.now .pl .num{font-size:1.1rem;font-weight:600}
+.nstep{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nstep.one{grid-template-columns:1fr}
+.step.sm{grid-template-columns:44px 1fr 44px;gap:4px}
+.step.sm .val{cursor:pointer;font-family:var(--display);font-size:1.45rem;padding:0 2px;white-space:nowrap;overflow:hidden}
+details.fold{font-size:.84rem;color:var(--muted)}
+details.fold summary{cursor:pointer;font-weight:700}
 
 .hist{display:grid;gap:8px}
 .hrow{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px}
@@ -143,6 +165,8 @@ td.n{font-family:var(--display);font-size:1.02rem;white-space:nowrap}
 .rest-btns button{cursor:pointer;border:1px solid currentColor;background:none;color:var(--bg);border-radius:8px;padding:8px 12px;font-weight:700}
 .rest-prog{height:3px;background:rgba(127,127,127,.35)}
 .rest-prog i{display:block;height:100%;width:0;background:var(--test)}
+.rest-next{max-width:760px;margin:-4px auto 0;padding:0 16px 7px;font-size:.86rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rest-next:empty{display:none}
 .restbar.over{background:var(--test)}
 .restbar.over .rest-prog i{background:var(--bg)}
 
@@ -170,7 +194,7 @@ td.n{font-family:var(--display);font-size:1.02rem;white-space:nowrap}
 .rpes button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .rpes button[aria-pressed="true"] small{color:var(--bg);opacity:.8}
 
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 70px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:999px;font-size:.88rem;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 92px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:999px;font-size:.88rem;max-width:90vw;text-align:center}
 
 .rpe{width:100%}
 .rpe td:first-child{font-family:var(--display);font-weight:600;white-space:nowrap;width:5em}
