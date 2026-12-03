@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.6.0';
+  var APPVER = '1.6.1';
   // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
   if (!P || !X){
     var v0 = document.getElementById('view');
@@ -964,6 +964,9 @@
   });
   $('restSkip').addEventListener('click', stopRest);
 
+  // iOS: 알림음 때문에 소리 장치를 켜면 기본값이 '재생'이라 다른 앱 음악이 멈춘다.
+  // 'ambient'로 두면 음악 위에 섞여 나온다(대신 무음 모드에서는 알림음이 안 난다). iOS 16.4+.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch(e){}
   var actx = null;
   function unlockAudio(){
     try {
