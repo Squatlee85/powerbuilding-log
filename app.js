@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.6.1';
+  var APPVER = '1.6.2';
   // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
   if (!P || !X){
     var v0 = document.getElementById('view');
@@ -71,8 +71,48 @@
     while (ks.length){ try { localStorage.removeItem(ks.shift()); localStorage.setItem(KEY, data); return; } catch(e2){} }
     toast('저장하지 못했습니다. 저장 공간을 확인하세요.');
   }
+  // ---------- 업데이트 때 한 번만 하는 정리 ----------
+  // 1.6.2 (12/4, 2주차 숫자 조정): 사장님이 앱에서 고친 것 중 이번에 프로그램에 직접 넣은 것을 지운다.
+  //  · 랫풀 웜업 50×8·60×5와 탑세트 70kg은 이제 기본값이다. 고친 폭을 남겨 두면 5kg이 한 번 더 붙는다.
+  //  · 직접 추가한 "원암 덤벨 로유"는 기본 종목 "원암 덤벨 로우"(35kg)로 바뀌었다. 지난 기록의 종목 이름도 고쳐서 "지난번"이 이어지게 한다.
+  //  기록의 무게·횟수·RPE·시각은 건드리지 않는다. 이 정리 바로 앞에 "업데이트 전" 보관본이 남는다. 정확히 같은 편집일 때만 지운다.
+  function verLt(a, b){ a = String(a || '0').split('.').map(Number); b = b.split('.').map(Number); for (var i=0;i<3;i++){ if ((a[i]||0) !== (b[i]||0)) return (a[i]||0) < (b[i]||0); } return false; }
+  function migrate(prev){
+    if (!verLt(prev, '1.6.2')) return;
+    try {
+      var p0 = S.prog[0], lat = p0.ex['n:랫 풀 다운'];
+      if (lat){
+        var ps = lat.ps || {};
+        if (ps.top0 && ps.top0.dk === 2 && !ps.top0.dr && !ps.top0.off) delete ps.top0;
+        if (ps.warm0 && ps.warm0.dk === 2 && ps.warm0.dr === 2 && !ps.warm0.off) delete ps.warm0;
+        if (Array.isArray(lat.aw)) lat.aw = lat.aw.filter(function(a){ return !(a && a.kg === 60 && a.reps === 5); });
+        if (lat.ps && !Object.keys(lat.ps).length) delete lat.ps;
+        if (lat.aw && !lat.aw.length) delete lat.aw;
+        if (!Object.keys(lat).length) delete p0.ex['n:랫 풀 다운'];
+      }
+      Object.keys(p0.custom).forEach(function(u){
+        if (!p0.custom[u] || p0.custom[u].name !== '원암 덤벨 로유') return;
+        delete p0.custom[u]; delete p0.ex[u];
+        if (p0.order) p0.order = p0.order.filter(function(x){ return x !== u; });
+      });
+      var OLD = '원암 덤벨 로유', NEW = '원암 덤벨 로우';
+      S.sessions.forEach(function(s){
+        [s.sets, s.skip].forEach(function(m){
+          if (!m) return;
+          Object.keys(m).forEach(function(k){
+            if (k.indexOf(OLD + '|') !== 0) return;
+            var nk = NEW + k.slice(OLD.length);
+            if (m[nk] !== undefined) return;
+            m[nk] = m[k]; delete m[k];
+            if (m[nk] && typeof m[nk] === 'object' && m[nk].ex === OLD) m[nk].ex = NEW;
+          });
+        });
+      });
+    } catch(e){}
+  }
   if (S.appver !== APPVER){
     snapshot((S.appver ? 'v' + S.appver : '이전 버전') + ' → v' + APPVER + ' 업데이트 전');
+    if (!frozen) migrate(S.appver);
     S.appver = APPVER;
     if (!frozen && localStorage.getItem(KEY) != null) save();
   }

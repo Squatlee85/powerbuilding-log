@@ -23,7 +23,7 @@ const find = (pl, name) => pl.built.find(b => b.name === name);
 let L = {ex:{'n:랫 풀 다운':{dk:2}}};
 let b = find(X.plan(0,1,'wd',false,[L]), '랫 풀 다운');
 console.log('lat W2 +5:', b.sets.map(c=>c.w).join(' '), '| warm', b.warm.map(c=>c.w).join(' '), '|', b.rx);
-ok(b.sets[0].w === '70×6' && b.sets[1].w === '65×10' && b.sets[b.sets.length-1].w === '50×12' && b.warm[0].w === '50×6', 'lat +5');
+ok(b.sets[0].w === '75×5' && b.sets[1].w === '65×10' && b.sets[b.sets.length-1].w === '50×12' && b.warm[0].w === '55×8', 'lat +5');
 ok(b.edP && !b.edS, 'lat flags');
 // 3) bench sets +1, reps -1, kg +1 (bar 5)
 L = {ex:{'m:bench':{dk:1, dr:-1, dn:1}}};
@@ -65,7 +65,8 @@ ok(pl.built[pl.built.length-3].name === '딥스' && pl.built[pl.built.length-1].
 ord = X.moved(3,0,'wd',[{}],'n:덤벨 트라이셉스 익스텐션',-1);
 pl = X.plan(3,0,'wd',false,[{order:ord}]);
 console.log('pair up:', pl.built.map(b=>(b.ss||'')+b.name).join(' / '));
-ok(pl.built[pl.built.length-2].ss === 'A1', 'pair moved as unit');
+{ const nm = pl.built.map(b=>(b.ss||'')+b.name), a1 = nm.indexOf('A1바벨 바이셉 컬'), a2 = nm.indexOf('A2덤벨 트라이셉스 익스텐션');
+  ok(a1 >= 0 && a2 === a1 + 1 && a2 < nm.indexOf('케이블 크로스오버 플라이'), 'pair moved as unit'); }
 ok(X.moved(3,0,'wd',[{}],'n:풀 업',-1) === null, 'top cannot move up');
 // 9) layering: prog dk 1 + sess dk 1 = 2 steps
 b = find(X.plan(2,0,'we',false,[{ex:{'m:squat':{dk:1}}},{ex:{'m:squat':{dk:1}}}]), '바벨 스쿼트');
