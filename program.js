@@ -154,19 +154,21 @@ window.PB = (function(){
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'B2', rir:'0~1', weeks:REAR}
     ]},
     // 특별 루틴(12/12): 7일 쉰 뒤 1 등 + 4 가슴 + 어깨를 한 번에. 기록은 1 등 차례를 대신하고, 끝나면 다음 차례는 2번.
-    // alt:true = 교대 세트(A1 → 쉬고 → A2 → 쉬고 → A1). 무거운 복합 종목을 같은 근육 기준 3분 넘게 쉬게 하면서 휴식은 90초 이하로 둔다.
+    // 짝은 움직이는 방향끼리: 수평 밀기↔수평 당기기, 사선 밀기↔수직 당기기, 수직 밀기↔당기기, 가슴 모으기↔어깨 뒤 벌리기.
+    // alt:true = 교대 세트(A1 → 쉬고 → A2 → 쉬고). 가장 무거운 벤치·로우만 교대로 해서 같은 종목 사이를 3분 넘게 둔다. 나머지는 바로 이어 하는 슈퍼세트.
     {title:'특별 · 등·가슴·어깨', special:true, next:1, items:[
-      {pull:SAME8([7,6,5,4]), dl:[5,5], name:'풀 업', mus:'등', kind:'bw', rest:60, rir:'1~2', note:'7일 쉬고 하는 등·가슴·어깨 합본입니다. 무게는 2주차 그대로입니다(훈련하던 사람은 2~3주 쉬어도 최대 근력이 거의 안 떨어짐). 풀업은 평소처럼 맨 먼저, 1~2개 남기고 멈춥니다.'},
-      {main:'bench', ss:'A1', alt:true, weAdd:-1, wdCut:1, note:'바벨 로우와 번갈아 합니다: 벤치 → 1분 30초 → 로우 → 1분 30초 → 벤치. 로우용 바는 벤치 옆 바닥에 둡니다. 자리가 안 나면 벤치를 다 하고 로우를 합니다. 교대라 쉬는 시간이 길어져 반복이 잘 나오면, 무게는 그대로 두고 1개 남을 때까지 반복만 늘립니다.'},
-      {main:'row', wk:ALL7, ss:'A2', alt:true},
-      {name:'덤벨 인클라인 벤치 프레스', mus:'가슴', kind:'cmp', rest:60, ss:'B1', alt:true, rir:'1~2', topRpe:SAME8('8'), warm:[[15,8]], note:'원암 덤벨 로우와 같은 인클라인 벤치에서 번갈아 합니다. 세트 사이 1분. 마지막 세트는 짝 없이 혼자 합니다.', weeks:SAME8([[24,6],[20,10],[20,9],[20,8]])},
-      {name:'원암 덤벨 로우', mus:'등', kind:'cmp', side:true, rest:60, ss:'B2', alt:true, rir:'1', note:'인클라인 벤치 등받이 끝을 한 손으로 짚고 합니다.', weeks:SAME8([[35,12],[35,11],[35,10]])},
-      {name:'랫 풀 다운', mus:'등', kind:'cmp', rest:60, ss:'C1', alt:true, rir:'1', topRpe:SAME8('7.5'), warm:[[50,8],[60,5]], drop:45, dropR:12, note:'푸시업과 번갈아 합니다. 세트 사이 1분.', weeks:SAME8([[70,5],[60,10],[60,9],[60,8]])},
-      {name:'푸시업', mus:'가슴', kind:'bw', rest:60, ss:'C2', alt:true, rir:'2', note:'랫풀 옆 바닥에서 합니다. 15는 기준일 뿐입니다. 2개 남는 데서 멈추고 실제 횟수를 적습니다.', weeks:SAME8(R(3,'BW',15))},
-      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', rest:60, ss:'D1', rir:'0~1', drop:15, dropR:12, note:'같은 케이블에서 스트레이트 암 풀다운과 바로 이어 합니다.', weeks:SAME8([[25,10],[25,9],[25,8]])},
-      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', drop:15, dropR:15, rest:60, ss:'D2', rir:'1', weeks:SAME8([[25,13],[25,12],[25,11]])},
-      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', drop:7, dropR:15, rest:60, ss:'E1', rir:'0~1', note:'어깨 앞은 벤치·인클라인에서 이미 씁니다. 옆·뒤만 4세트씩 합니다.', weeks:SAME8(R(4,11,14))},
-      {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'E2', rir:'0~1', weeks:SAME8(R(4,11,15))}
+      {pull:SAME8([7,6,5]), dl:[5,5], name:'풀 업', mus:'등', kind:'bw', rest:60, ss:'A1', rir:'1~2', note:'7일 쉬고 하는 등·가슴·어깨 슈퍼세트 날입니다. 무게는 2주차 그대로입니다(훈련하던 사람은 2~3주 쉬어도 최대 근력이 거의 안 떨어짐). 풀업은 평소처럼 맨 먼저, 1~2개 남기고 멈춥니다.'},
+      {name:'푸시업', mus:'가슴', kind:'bw', rest:60, ss:'A2', rir:'5 이상', note:'벤치 전에 어깨와 가슴을 데우는 세트입니다. 힘을 쓰지 말고 가볍게 10개만 합니다.', weeks:SAME8(R(3,'BW',10))},
+      {main:'bench', ss:'B1', alt:true, weAdd:-1, wdCut:1, note:'바벨 로우와 번갈아 합니다: 벤치 → 1분 30초 → 로우 → 1분 30초 → 벤치. 오늘 가장 무거운 짝이라 바로 이어 하지 않고 사이에 쉽니다. 그래야 벤치끼리 3분 넘게 떨어져 백오프가 무너지지 않습니다. 로우용 바는 벤치 옆 바닥에 둡니다.'},
+      {main:'row', wk:ALL7, ss:'B2', alt:true},
+      {name:'덤벨 인클라인 벤치 프레스', mus:'가슴', kind:'cmp', rest:90, ss:'C1', rir:'1~2', topRpe:SAME8('8'), warm:[[15,8]], note:'랫풀다운과 바로 이어 하고 1분 30초 쉽니다. 비스듬히 미는 것과 위에서 당기는 것이 짝입니다. 덤벨과 벤치를 랫풀 옆에 둡니다.', weeks:SAME8([[24,6],[20,10],[20,9],[20,8]])},
+      {name:'랫 풀 다운', mus:'등', kind:'cmp', rest:90, ss:'C2', rir:'1', topRpe:SAME8('7.5'), warm:[[50,8],[60,5]], drop:45, dropR:12, weeks:SAME8([[70,5],[60,10],[60,9],[60,8]])},
+      {name:'시티드 덤벨 숄더 프레스', mus:'어깨 측면', kind:'cmp', rest:90, ss:'D1', rir:'1~2', note:'원암 덤벨 로우와 바로 이어 하고 1분 30초 쉽니다. 같은 벤치를 세워서 합니다. 탑세트는 다음 2번 루틴에서 하니 오늘은 15kg으로 반복만 채웁니다.', weeks:SAME8([[15,12],[15,11],[15,10]])},
+      {name:'원암 덤벨 로우', mus:'등', kind:'cmp', side:true, rest:90, ss:'D2', rir:'1', note:'세운 벤치 등받이 끝을 한 손으로 짚고 합니다.', weeks:SAME8([[35,12],[35,11],[35,10]])},
+      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', rest:60, ss:'E1', rir:'0~1', drop:15, dropR:12, note:'케이블 앞에서 가슴을 모으고, 바로 돌아서서 덤벨로 어깨 뒤를 벌립니다. 반대 동작이 짝입니다.', weeks:SAME8([[25,10],[25,9],[25,8]])},
+      {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'E2', rir:'0~1', weeks:SAME8(R(3,11,15))},
+      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', drop:15, dropR:15, rest:60, ss:'F1', rir:'1', note:'같은 케이블 자리에서 덤벨 레터럴과 바로 이어 합니다. 둘 다 마지막 세트 뒤 드랍.', weeks:SAME8([[25,13],[25,12],[25,11]])},
+      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', drop:7, dropR:15, rest:60, ss:'F2', rir:'0~1', weeks:SAME8(R(3,11,14))}
     ]}
   ];
   var VDEF = ['wd','wd','we','we','we'];
@@ -297,6 +299,8 @@ window.PB = (function(){
   function pair(a, b, first, rest, alt){
     if (alt) return altPair(a, b, first);
     var t = {warm:0, work:0, rest:0, move: first ? 0 : T.move.ss};
+    var wl = a.warm.length + b.warm.length, wi = 0;
+    [a, b].forEach(function(x){ x.warm.forEach(function(c){ wi++; t.warm += work(x, c.reps) + (wi === wl ? T.warmLast : T.warmGap); }); });
     var nd = function(c){ return c.cls !== 'drop'; };
     var am = a.sets.filter(nd), bm = b.sets.filter(nd), n = Math.max(am.length, bm.length);
     for (var i=0;i<n;i++){
