@@ -73,6 +73,7 @@ window.PB = (function(){
   // D(kg, r, n): 같은 무게로 n세트, 반복은 세트마다 1개씩 줄어듦(r, r-1, r-2, r-2, ...). 90초 이하 휴식에서 실제로 나오는 모양.
   function D(kg, r, n){ var off = [0,1,2,2,3,3], a = []; for (var i=0;i<n;i++) a.push([kg, Math.max(1, r - off[i])]); return a; }
   function TOP(tk, tr, bk, br, n){ return [[tk, tr]].concat(D(bk, br, n)); }
+  function SAME8(x){ return [x,x,x,x,x,x,x,x]; }
   var LAT_STD = [R(3,9,11),R(3,11,14),R(3,11,15),R(3,11,15),[[13,10],[13,9],[11,15]],[[13,11],[13,10],[11,15]],[[13,12],[13,12],[11,15]]];
   var LAT_HI  = [R(4,9,14),R(4,11,15),R(4,11,17),R(4,11,18),R(4,11,20),[[13,12],[13,12],[11,18],[11,18]],[[13,14],[13,14],[11,20],[11,20]]];
   var REAR    = [R(3,9,14),R(3,11,15),R(3,11,17),R(3,11,18),R(3,11,20),R(3,13,12),R(3,13,14)];
@@ -151,9 +152,24 @@ window.PB = (function(){
       {name:'덤벨 트라이셉스 익스텐션', mus:'삼두', kind:'iso', drop:13, drop2:15, dropR:12, rest:60, ss:'A2', rir:'1', note:'8월 20kg×10 그대로 시작합니다.', weeks:TRIEXT4},
       {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', rest:60, ss:'B1', rir:'0~1', weeks:LAT_STD},
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'B2', rir:'0~1', weeks:REAR}
+    ]},
+    // 특별 루틴(12/12): 7일 쉰 뒤 1 등 + 4 가슴 + 어깨를 한 번에. 기록은 1 등 차례를 대신하고, 끝나면 다음 차례는 2번.
+    // alt:true = 교대 세트(A1 → 쉬고 → A2 → 쉬고 → A1). 무거운 복합 종목을 같은 근육 기준 3분 넘게 쉬게 하면서 휴식은 90초 이하로 둔다.
+    {title:'특별 · 등·가슴·어깨', special:true, next:1, items:[
+      {pull:SAME8([7,6,5,4]), dl:[5,5], name:'풀 업', mus:'등', kind:'bw', rest:60, rir:'1~2', note:'7일 쉬고 하는 등·가슴·어깨 합본입니다. 무게는 2주차 그대로입니다(훈련하던 사람은 2~3주 쉬어도 최대 근력이 거의 안 떨어짐). 풀업은 평소처럼 맨 먼저, 1~2개 남기고 멈춥니다.'},
+      {main:'bench', ss:'A1', alt:true, weAdd:-1, wdCut:1, note:'바벨 로우와 번갈아 합니다: 벤치 → 1분 30초 → 로우 → 1분 30초 → 벤치. 로우용 바는 벤치 옆 바닥에 둡니다. 자리가 안 나면 벤치를 다 하고 로우를 합니다. 교대라 쉬는 시간이 길어져 반복이 잘 나오면, 무게는 그대로 두고 1개 남을 때까지 반복만 늘립니다.'},
+      {main:'row', wk:ALL7, ss:'A2', alt:true},
+      {name:'덤벨 인클라인 벤치 프레스', mus:'가슴', kind:'cmp', rest:60, ss:'B1', alt:true, rir:'1~2', topRpe:SAME8('8'), warm:[[15,8]], note:'원암 덤벨 로우와 같은 인클라인 벤치에서 번갈아 합니다. 세트 사이 1분. 마지막 세트는 짝 없이 혼자 합니다.', weeks:SAME8([[24,6],[20,10],[20,9],[20,8]])},
+      {name:'원암 덤벨 로우', mus:'등', kind:'cmp', side:true, rest:60, ss:'B2', alt:true, rir:'1', note:'인클라인 벤치 등받이 끝을 한 손으로 짚고 합니다.', weeks:SAME8([[35,12],[35,11],[35,10]])},
+      {name:'랫 풀 다운', mus:'등', kind:'cmp', rest:60, ss:'C1', alt:true, rir:'1', topRpe:SAME8('7.5'), warm:[[50,8],[60,5]], drop:45, dropR:12, note:'푸시업과 번갈아 합니다. 세트 사이 1분.', weeks:SAME8([[70,5],[60,10],[60,9],[60,8]])},
+      {name:'푸시업', mus:'가슴', kind:'bw', rest:60, ss:'C2', alt:true, rir:'2', note:'랫풀 옆 바닥에서 합니다. 15는 기준일 뿐입니다. 2개 남는 데서 멈추고 실제 횟수를 적습니다.', weeks:SAME8(R(3,'BW',15))},
+      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', rest:60, ss:'D1', rir:'0~1', drop:15, dropR:12, note:'같은 케이블에서 스트레이트 암 풀다운과 바로 이어 합니다.', weeks:SAME8([[25,10],[25,9],[25,8]])},
+      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', drop:15, dropR:15, rest:60, ss:'D2', rir:'1', weeks:SAME8([[25,13],[25,12],[25,11]])},
+      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', drop:7, dropR:15, rest:60, ss:'E1', rir:'0~1', note:'어깨 앞은 벤치·인클라인에서 이미 씁니다. 옆·뒤만 4세트씩 합니다.', weeks:SAME8(R(4,11,14))},
+      {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'E2', rir:'0~1', weeks:SAME8(R(4,11,15))}
     ]}
   ];
-  var VDEF = ['wd','wd','we','we'];
+  var VDEF = ['wd','wd','we','we','we'];
 
   var MUSCLES = [
     {k:'가슴', aug:19.4, lo:18, hi:24},
@@ -203,12 +219,15 @@ window.PB = (function(){
     return a;
   }
 
+  // 교대 세트: 짝 사이에도 쉰다.
+  function altText(ss, sec){ var L = ss.charAt(0), o = ss.slice(-1) === '1' ? '2' : '1'; return '교대: '+secText(sec)+' 쉬고 '+L+o+'로'; }
   function build(item, w, deload, v){
     var dv = delta(item, w, deload, v);
     var o = {warm:[], sets:[], rx:'', count:0};
     if (item.main){
       var m = MAIN[item.main], d = m.weeks[w];
       o.name = m.name; o.mus = m.mus; o.kind = 'bar'; o.isMain = true; o.rest = '세트 사이 '+secText(T.restMain);
+      if (item.ss){ o.ss = item.ss; o.alt = !!item.alt; if (item.alt) o.rest = altText(item.ss, T.restMain); }
       if (w === 3 && deload && d.deload){
         var dl = d.deload;
         o.warm = wchips(warmups(m.warm, dl[0]).slice(0, m.warm === 'row' ? 1 : 3));
@@ -229,13 +248,14 @@ window.PB = (function(){
         var nb2 = br.length;
         br.forEach(function(rp){ o.sets.push({w:fmt(d.back[0])+'×'+rp, reps:rp, sub:'백오프', cls:'back'}); });
         o.rx = '탑세트 <span class="num">'+fmt(d.top[0])+'kg × '+d.top[1]+'</span> (RPE '+d.top[2]+') → 백오프 <span class="num">'+fmt(d.back[0])+'kg × '+br.join('·')+'</span>';
-        o.tip = [m.tip0, d.tip].filter(Boolean).join(' ');
+        o.tip = [item.note, m.tip0, d.tip].filter(Boolean).join(' ');
         o.count = 1 + nb2;
       }
       return o;
     }
     o.name = item.name; o.mus = item.mus; o.kind = item.kind; o.side = item.side; o.note = item.note; o.ss = item.ss; o.restSec = item.rest;
-    o.rest = item.ss ? (item.ss.slice(-1) === '1' ? '바로 '+item.ss.charAt(0)+'2로, 한 바퀴 뒤 '+secText(item.rest) : item.ss.charAt(0)+'1과 번갈아') : '세트 사이 '+secText(item.rest);
+    o.alt = !!item.alt;
+    o.rest = item.alt ? altText(item.ss, item.rest) : item.ss ? (item.ss.slice(-1) === '1' ? '바로 '+item.ss.charAt(0)+'2로, 한 바퀴 뒤 '+secText(item.rest) : item.ss.charAt(0)+'1과 번갈아') : '세트 사이 '+secText(item.rest);
     if (item.warm) o.warm = wchips((item.warm2 && w >= 4) ? item.warm2 : item.warm);
     if (item.pull){
       var p = (w === 3 && deload) ? (item.dl || [5,5]) : adjust(item.pull[w], dv);
@@ -274,7 +294,8 @@ window.PB = (function(){
     b.sets.forEach(function(c, i){ t.work += work(b, c.reps); if (i < b.sets.length-1 && b.sets[i+1].cls !== 'drop') t.rest += restOf(b); });
     return t;
   }
-  function pair(a, b, first, rest){
+  function pair(a, b, first, rest, alt){
+    if (alt) return altPair(a, b, first);
     var t = {warm:0, work:0, rest:0, move: first ? 0 : T.move.ss};
     var nd = function(c){ return c.cls !== 'drop'; };
     var am = a.sets.filter(nd), bm = b.sets.filter(nd), n = Math.max(am.length, bm.length);
@@ -288,12 +309,24 @@ window.PB = (function(){
     b.sets.forEach(function(c){ if (c.cls === 'drop') t.work += work(b, c.reps); });
     return t;
   }
+  // 교대 세트: 두 종목 웜업을 먼저 하고, A → 쉬고 → B → 쉬고 → A. 쉬는 시간은 방금 한 종목 기준.
+  function altPair(a, b, first){
+    var t = {warm:0, work:0, rest:0, move: first ? 0 : T.move[a.kind === 'bar' || b.kind === 'bar' ? 'bar' : a.kind]};
+    var wl = a.warm.length + b.warm.length, wi = 0;
+    [a, b].forEach(function(x){ x.warm.forEach(function(c){ wi++; t.warm += work(x, c.reps) + (wi === wl ? T.warmLast : T.warmGap); }); });
+    var seq = [], nd = function(c){ return c.cls !== 'drop'; }, am = a.sets.filter(nd), bm = b.sets.filter(nd), n = Math.max(am.length, bm.length);
+    for (var i=0;i<n;i++){ if (am[i]) seq.push([a, am[i]]); if (bm[i]) seq.push([b, bm[i]]); }
+    seq.forEach(function(s, i){ t.work += work(s[0], s[1].reps); if (i < seq.length-1) t.rest += restOf(s[0]); });
+    a.sets.forEach(function(c){ if (c.cls === 'drop') t.work += work(a, c.reps); });
+    b.sets.forEach(function(c){ if (c.cls === 'drop') t.work += work(b, c.reps); });
+    return t;
+  }
   function dayTime(items, built){
     var tot = {general:T.general, warm:0, work:0, rest:0, move:0}, per = [];
     for (var i=0;i<built.length;i++){
       var it = items[i], t;
       if (it.ss && it.ss.slice(-1) === '1' && built[i+1]){
-        t = pair(built[i], built[i+1], i === 0, it.rest);
+        t = pair(built[i], built[i+1], i === 0, it.rest, it.alt);
         per[i] = {t:t, L:it.ss.charAt(0)}; per[i+1] = {pairOf:i};
         i++;
       } else { t = solo(built[i], i === 0); per[i] = {t:t}; }

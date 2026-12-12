@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.6.3';
+  var APPVER = '1.7.0';
   // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
   if (!P || !X){
     var v0 = document.getElementById('view');
@@ -51,7 +51,7 @@
       return true;
     } catch(e){ return false; }
   }
-  function progOf(p){ var a = []; for (var i=0;i<4;i++) a.push(X.layer(Array.isArray(p) ? p[i] : null)); return a; }
+  function progOf(p){ var a = []; for (var i=0;i<P.DAYS.length;i++) a.push(X.layer(Array.isArray(p) ? p[i] : null)); return a; }
   function load(){
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch(e){}
@@ -125,6 +125,8 @@
   function nextUp(){
     var l = lastLogged();
     if (!l) return {w:0, r:0};
+    var sd = P.DAYS[l.routine];
+    if (sd && sd.special) return {w:l.week, r:sd.next};   // 특별 루틴은 그 차례(1 등)를 대신한다
     return {w: l.routine === 3 ? Math.min(7, l.week+1) : l.week, r: (l.routine+1) % 4};
   }
   function doneIn(w){
@@ -166,7 +168,7 @@
     var jj = +k.slice(1);
     if (b.sets[jj+1] && b.sets[jj+1].cls === 'drop') return 0;
     if (it.ss && it.ss.slice(-1) === '1' && b.sets[jj] && b.sets[jj].cls === 'drop') return 0;
-    if (it.ss && it.ss.slice(-1) === '1'){
+    if (it.ss && it.ss.slice(-1) === '1' && !it.alt){
       var partner = pl.built[i+1], j2 = jj;
       if (partner && partner.sets[j2]) return 0;
     }
@@ -209,7 +211,7 @@
       var it = pl.items[i], live = !!sess;
       var rec = function(k){ return sess ? sess.sets[b.name+'|'+k] : null; };
       var mark = function(k){ var key = b.name+'|'+k; return (cx.nk === key ? ' nx' : '') + (sess && sess.skip && sess.skip[key] && !sess.sets[key] ? ' skip' : ''); };
-      var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.isTop ? '<span class="tag main">탑세트</span>' : '') + (b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '') +
+      var tags = (b.isMain ? '<span class="tag main">메인</span>' : '') + (b.isTop ? '<span class="tag main">탑세트</span>' : '') + (b.ss ? '<span class="tag ss">'+(b.alt ? '교대 ' : '슈퍼세트 ')+b.ss+'</span>' : '') + (it.only ? '<span class="tag we">주말만</span>' : '') +
         (b.added ? '<span class="tag ed">직접 추가</span>' : (b.edP ? '<span class="tag ed">수정됨</span>' : '')) + (b.edS ? '<span class="tag ed">오늘만</span>' : '');
       var pm = pl.tm.per[i];
       var minsTxt = pm.pairOf !== undefined ? '' : P.mins(P.secsOf(pm.t)) + '분';
@@ -323,7 +325,7 @@
       RPES.map(function(r){ return '<button type="button" data-act="nrpe" data-x="'+r+'">'+r+'<small>'+RPEHINT[r]+'</small></button>'; }).join('')+'</div></div>';
     return '<div class="card now" data-cls="'+cls+'">'+
       '<div class="now-h"><span class="lab">지금 할 세트</span><span class="kind">'+esc(setLab(x))+'</span></div>'+
-      '<div class="nm">'+esc(b.name)+(b.ss ? '<span class="tag ss">슈퍼세트 '+b.ss+'</span>' : '')+'</div>'+
+      '<div class="nm">'+esc(b.name)+(b.ss ? '<span class="tag ss">'+(b.alt ? '교대 ' : '슈퍼세트 ')+b.ss+'</span>' : '')+'</div>'+
       '<div class="pl">계획 <b class="num">'+esc(x.c.w)+'</b>'+(last ? ' · 지난번 <span class="num">'+esc(recLabel(last) + (last.rpe != null ? ' @'+last.rpe : ''))+'</span> <span class="muted">'+esc(dlabel(last.at))+'</span>' : '')+'</div>'+
       steps + rpe +
       '<div class="btns"><button type="button" class="btn" data-act="nskip">건너뛰기</button>'+
@@ -456,6 +458,7 @@
       '<li>보조 중 탑세트를 하는 종목(랫풀·스미스 인클라인·숄더 프레스·덤벨 인클라인): 1분 30초.</li>'+
       '<li>나머지 보조 종목은 전부 1분.</li>'+
       '<li>슈퍼세트: A1 → 바로 A2 → 쉬기. A1을 저장하면 타이머 없이 바로 A2로 갑니다.</li>'+
+      '<li>교대(특별 루틴): A1 → 쉬고 → A2 → 쉬고 → A1. 세트마다 타이머가 돕니다.</li>'+
       '<li>웜업 세트 사이 1분, 마지막 웜업 뒤 1분 30초.</li></ul></div>'+
       '<div class="card"><h3>진행</h3><ul>'+
       '<li>탑세트가 목표 RPE보다 1 이상 무거웠으면 다음 주는 같은 숫자를 한 번 더.</li>'+
