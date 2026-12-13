@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.7.1';
+  var APPVER = '1.7.2';
   // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
   if (!P || !X){
     var v0 = document.getElementById('view');
@@ -418,7 +418,7 @@
     var total = 0; S.sessions.forEach(function(s){ total += nSets(s); });
     var rows = S.sessions.slice().reverse().map(function(s){
       return '<button type="button" class="hrow" data-act="hopen" data-id="'+esc(s.id)+'"><span><b>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+'</b>'+
-        '<small>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+' · '+duration(s)+'분'+(s.id === S.active ? ' · 진행 중' : '')+'</small></span><span class="n">'+nSets(s)+'세트</span></button>';
+        '<small>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+(s.src === 'flick' ? ' · 플릭에서 넣음' : '')+' · '+duration(s)+'분'+(s.id === S.active ? ' · 진행 중' : '')+'</small></span><span class="n">'+nSets(s)+'세트</span></button>';
     }).join('');
     return '<div class="sum"><span>운동 <b>'+S.sessions.length+'</b>회</span><span>기록한 세트 <b>'+total+'</b>개</span></div><div class="hist">'+rows+'</div>';
   }
@@ -436,7 +436,7 @@
     var canResume = s.id !== S.active && !S.active;
     return '<button type="button" class="btn" data-act="hback">← 목록</button>'+
       '<div class="card"><h2>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+'</h2>'+
-      '<div class="sum"><span>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+'</span><span><b>'+nSets(s)+'</b>세트</span><span><b>'+duration(s)+'</b>분</span></div>'+
+      '<div class="sum"><span>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+(s.src === 'flick' ? ' · 플릭에서 넣음' : '')+'</span><span><b>'+nSets(s)+'</b>세트</span><span><b>'+duration(s)+'</b>분</span></div>'+
       (nSets(s) ? '<div class="muted" style="font-size:.8rem;margin-bottom:6px">잘못 적은 세트를 누르면 무게·횟수·RPE를 고치거나 지울 수 있습니다.</div>' : '')+
       '<div class="det">'+body+'</div></div>'+
       '<div class="btns">'+(canResume ? '<button type="button" class="btn" data-act="hresume" data-id="'+esc(s.id)+'">이어서 기록</button>' : '<span></span>')+
@@ -490,7 +490,7 @@
       '<li>휴대폰을 바꾸거나 앱을 지우기 전에는 백업 파일을 저장하세요.</li></ul>'+
       '<div class="btns"><button type="button" class="btn primary" data-act="exp-csv">CSV 내보내기</button><button type="button" class="btn" data-act="exp-json">백업 저장</button></div>'+
       '<label class="btn block" style="margin-top:8px;cursor:pointer">백업 불러오기<input type="file" id="impFile" accept="application/json,.json" hidden></label></div>'+
-      progCard()+snapCard()+
+      flickCard()+progCard()+snapCard()+
       '<div class="card"><h3>홈 화면에 설치</h3><ul>'+
       '<li>아이폰: Safari로 이 주소를 열고 공유 버튼 → "홈 화면에 추가".</li>'+
       '<li>안드로이드: Chrome 메뉴 → "앱 설치" 또는 "홈 화면에 추가".</li>'+
@@ -540,6 +540,7 @@
     $('view').innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-tab') === ui.tab ? 'true' : 'false'); });
     var f = $('impFile'); if (f) f.addEventListener('change', importFile);
+    var ft = $('flTxt'); if (ft) ft.addEventListener('input', function(){ ui.flTxt = ft.value; });
     tickOnce();
   }
 
@@ -1109,6 +1110,133 @@
     rd.readAsText(f);
   }
 
+  // ---------- 플릭 기록 넣기 (1.7.2) ----------
+  // 플릭에서 공유한 운동 글을 읽어 기록 하나로 더한다. 지금 기록은 건드리지 않고, 넣기 전에 보관본을 남긴다.
+  // 글에는 시각·웜업 표시·RPE가 없다. 시각은 그날 12시부터 운동 시간만큼 고르게 나눈 값이다(src:'flick'로 표시).
+  // 웜업은 "프로그램에 웜업이 있는 종목에서, 그날 가장 무거운 세트보다 앞에 있는 더 가벼운 세트"로 짐작하고, 화면에서 눌러 고칠 수 있다.
+  var FL_SET = /^(\d+)\s*[.)]\s*(?:([\d.]+)\s*kg\s*[xX×*]\s*)?(\d+)\s*(?:렙|회|reps?)?$/i;
+  function parseFlick(txt){
+    var L = String(txt || '').split(/\r?\n/).map(function(x){ return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var out = {date:null, title:'', min:null, ex:[]}, cur = null;
+    L.forEach(function(x, i){
+      var m;
+      if (!out.date && (m = (x.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || x.match(/^(\d{4})[.\-\/]\s*(\d{1,2})[.\-\/]\s*(\d{1,2})/)))){
+        out.date = new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0); return;
+      }
+      if (/볼륨|횟수\s*:/.test(x)){
+        var h = x.match(/(\d+)\s*시간/), mm = x.match(/(\d+)\s*분/);
+        if (h || mm) out.min = (h ? +h[1] * 60 : 0) + (mm ? +mm[1] : 0);
+        return;
+      }
+      if ((m = x.match(FL_SET))){ if (cur && +m[3] > 0) cur.sets.push({kg:m[2] != null ? +m[2] : null, reps:+m[3]}); return; }
+      if (L[i+1] && FL_SET.test(L[i+1])){
+        cur = null; out.ex.forEach(function(e){ if (e.name === x) cur = e; });
+        if (!cur){ cur = {name:x, sets:[]}; out.ex.push(cur); }
+        return;
+      }
+      if (!out.title && !out.ex.length) out.title = x;
+    });
+    out.ex = out.ex.filter(function(e){ return e.sets.length; });
+    return out;
+  }
+  function flickNames(){
+    var warm = {}, top = {};
+    for (var r=0;r<P.DAYS.length;r++) for (var w=0;w<P.WEEKS.length;w++){
+      X.plan(r, w, 'we', false, [S.prog[r]]).built.forEach(function(b){
+        if (b.warm.length) warm[b.name] = true;
+        if (b.sets[0] && b.sets[0].cls === 'top') top[b.name] = true;
+      });
+    }
+    return {warm:warm, top:top};
+  }
+  function classifyFlick(f){
+    var nm = flickNames();
+    f.ex.forEach(function(e){
+      var max = null, first = -1;
+      e.sets.forEach(function(c, j){ if (c.kg != null && (max == null || c.kg > max)){ max = c.kg; first = j; } });
+      e.top = !!nm.top[e.name];
+      e.sets.forEach(function(c, j){ c.warm = !!(nm.warm[e.name] && j < first && c.kg != null && c.kg < max); });
+    });
+  }
+  // 기본 자리: 그 날짜 바로 앞 운동의 다음 주차, 종목 이름이 가장 많이 겹치는 루틴, 요일로 평일·주말
+  function flickGuess(f){
+    var t = f.date.getTime(), prev = null;
+    S.sessions.forEach(function(s){ if (nSets(s) && s.start < t && (!prev || s.start > prev.start)) prev = s; });
+    var w = 0;
+    if (prev) w = (!P.DAYS[prev.routine].special && prev.routine === 3) ? Math.min(7, prev.week + 1) : prev.week;
+    var names = {}, best = 0, bn = -1;
+    f.ex.forEach(function(e){ names[e.name] = true; });
+    for (var r=0;r<P.DAYS.length;r++){
+      var n = 0;
+      X.plan(r, w, 'we', false, [S.prog[r]]).built.forEach(function(b){ if (names[b.name]) n++; });
+      if (n > bn){ bn = n; best = r; }
+    }
+    var d = f.date.getDay();
+    return {w:w, r:best, v:(d === 0 || d === 6) ? 'we' : 'wd'};
+  }
+  function flickRecs(f){
+    var out = [];
+    f.ex.forEach(function(e){
+      var wi = 0, si = 0;
+      e.sets.forEach(function(c){
+        var t = c.warm ? 'warm' : (e.top ? (si === 0 ? 'top' : 'back') : 'acc');
+        var k = c.warm ? 'w' + (wi++) : 's' + (si++);
+        out.push({key:e.name + '|' + k, r:{ex:e.name, t:t, plan:'', kg:c.kg, kgText:(c.kg == null ? 'BW' : ''), reps:c.reps, rpe:null}});
+      });
+    });
+    return out;
+  }
+  function flickRead(){
+    var f = parseFlick(ui.flTxt);
+    if (!f.date){ toast('날짜 줄을 찾지 못했습니다 (예: 2026년 12월 12일)'); return; }
+    if (!f.ex.length){ toast('종목과 세트를 찾지 못했습니다'); return; }
+    classifyFlick(f);
+    var g = flickGuess(f); f.w = g.w; f.r = g.r; f.v = g.v;
+    ui.fl = f; render();
+  }
+  function flickCard(){
+    var f = ui.fl, head = '<div class="card" id="flCard"><h3>플릭 기록 넣기</h3>';
+    if (!f) return head + '<div class="muted" style="font-size:.86rem;margin-bottom:8px">플릭에서 공유한 운동 글을 그대로 붙여 넣으면 이 앱 기록에 하나 더합니다. 지금 기록은 그대로 둡니다.</div>'+
+      '<textarea id="flTxt" rows="6" placeholder="2026년 12월 12일&#10;바벨 로우&#10;1. 60kg X 10렙">'+esc(ui.flTxt || '')+'</textarea>'+
+      '<button type="button" class="btn primary block" data-act="fl-read" style="margin-top:8px">읽어 보기</button></div>';
+    var recs = flickRecs(f), nw = recs.filter(function(x){ return x.r.t === 'warm'; }).length;
+    var weeks = P.WEEKS.map(function(wk, i){ return '<button type="button" data-act="fl-w" data-w="'+i+'" aria-pressed="'+(i === f.w)+'">W'+(i+1)+'</button>'; }).join('');
+    var days = P.DAYS.map(function(d, i){ return '<button type="button" data-act="fl-r" data-r="'+i+'" aria-pressed="'+(i === f.r)+'">'+(i+1)+' '+esc(d.title)+'<span>&nbsp;</span></button>'; }).join('');
+    var vseg = '<div class="seg" role="group" aria-label="평일·주말 버전"><button type="button" data-act="fl-v" data-v="wd" aria-pressed="'+(f.v === 'wd')+'">평일 버전</button><button type="button" data-act="fl-v" data-v="we" aria-pressed="'+(f.v === 'we')+'">주말 버전</button></div>';
+    var list = f.ex.map(function(e, i){
+      var si = 0;
+      return '<div class="dx">'+esc(e.name)+'</div><div class="row">'+e.sets.map(function(c, j){
+        var cls = c.warm ? 'warm' : (e.top ? (si++ === 0 ? 'top' : 'back') : 'acc');
+        return '<button type="button" class="chip '+cls+'" data-act="fl-tog" data-i="'+i+'" data-j="'+j+'"><span class="w">'+esc((c.kg != null ? fmtKg(c.kg) : 'BW')+'×'+c.reps)+'</span><span class="s">'+(c.warm ? '웜업' : '본세트')+'</span></button>';
+      }).join('')+'</div>';
+    }).join('');
+    return head + '<div class="sum" style="margin-bottom:8px"><span><b>'+esc(dlabel(f.date.getTime()))+'</b>'+(f.title ? ' '+esc(f.title) : '')+'</span><span>본세트 <b>'+(recs.length - nw)+'</b></span><span>웜업 <b>'+nw+'</b></span><span><b>'+(f.min || Math.round(recs.length * 1.5))+'</b>분'+(f.min ? '' : ' (짐작)')+'</span></div>'+
+      '<div class="lab">기록 목록에 붙일 주차·루틴</div><div class="weeks">'+weeks+'</div><div class="days" style="margin-top:4px">'+days+'</div><div style="margin-top:4px">'+vseg+'</div>'+
+      '<div class="muted" style="font-size:.8rem;margin:10px 0 2px">세트를 누르면 웜업 ↔ 본세트가 바뀝니다. 탑세트 종목은 첫 본세트가 탑세트로 들어갑니다.</div>'+
+      '<div class="det">'+list+'</div>'+
+      '<div class="btns" style="margin-top:10px"><button type="button" class="btn" data-act="fl-cancel">취소</button><button type="button" class="btn primary" data-act="fl-save">기록에 넣기</button></div></div>';
+  }
+  function flickSave(){
+    var f = ui.fl; if (!f) return;
+    if (frozen){ toast('기록 보호 중이라 넣지 않았습니다. 설정 탭을 보세요.'); return; }
+    var t0 = f.date.getTime(), day = f.date.toDateString();
+    var same = S.sessions.filter(function(s){ return new Date(s.start).toDateString() === day; });
+    if (same.some(function(s){ return s.src === 'flick'; })){ toast('그날 플릭 기록은 이미 넣었습니다. 다시 넣으려면 기록 탭에서 먼저 지우세요'); return; }
+    if (same.length && !confirm('그날 이 앱에 적은 운동이 이미 '+same.length+'개 있습니다. 그래도 더할까요?')) return;
+    var recs = flickRecs(f), min = f.min || Math.round(recs.length * 1.5), step = min * 60000 / recs.length;
+    var s = {id:'f'+t0, week:f.w, routine:f.r, ver:f.v, dl:false, start:t0, end:t0 + min * 60000, sets:{}, src:'flick'};
+    recs.forEach(function(x, i){ x.r.at = t0 + Math.round(step * (i + 1)); s.sets[x.key] = x.r; });
+    snapshot('플릭 기록 넣기 전');
+    var at = S.sessions.length;
+    for (var i=0;i<S.sessions.length;i++) if (S.sessions[i].start > t0){ at = i; break; }
+    S.sessions.splice(at, 0, s);   // 날짜 순서 자리에 넣는다. 다음 차례는 가장 늦은 운동으로 정해진다
+    save();
+    ui.fl = null; ui.flTxt = ''; ui.tab = 'history'; ui.hist = s.id;
+    if (!active()){ var nu = nextUp(); ui.w = nu.w; ui.r = nu.r; }
+    render(); window.scrollTo(0, 0);
+    toast('기록에 넣었습니다 · '+recs.length+'세트');
+  }
+
   // ---------- toast ----------
   var toastT = null;
   function toast(msg){
@@ -1149,6 +1277,16 @@
     if (a === 'ver'){
       var v = t.getAttribute('data-v');
       if (s){ s.ver = v; save(); } else ui.v = v;
+      render(); return;
+    }
+    if (a === 'fl-read'){ var tx = $('flTxt'); if (tx) ui.flTxt = tx.value; flickRead(); return; }
+    if (a === 'fl-cancel'){ ui.fl = null; render(); return; }
+    if (a === 'fl-save'){ flickSave(); return; }
+    if (ui.fl && (a === 'fl-w' || a === 'fl-r' || a === 'fl-v' || a === 'fl-tog')){
+      if (a === 'fl-w') ui.fl.w = +t.getAttribute('data-w');
+      if (a === 'fl-r') ui.fl.r = +t.getAttribute('data-r');
+      if (a === 'fl-v') ui.fl.v = t.getAttribute('data-v');
+      if (a === 'fl-tog'){ var fc = ui.fl.ex[+t.getAttribute('data-i')].sets[+t.getAttribute('data-j')]; fc.warm = !fc.warm; }
       render(); return;
     }
     if (a === 'start'){ startSession(); return; }
@@ -1206,5 +1344,5 @@
 
   if (active()){ wake(true); ensureTick(); }
   render();
-  window.PBAPP = {state:function(){ return S; }, ui:ui, csv:toCsv, seq:seqOf, next:nextSet, plan:plan};
+  window.PBAPP = {state:function(){ return S; }, ui:ui, csv:toCsv, seq:seqOf, next:nextSet, plan:plan, parseFlick:parseFlick};
 })();

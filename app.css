@@ -199,3 +199,7 @@ td.n{font-family:var(--display);font-size:1.02rem;white-space:nowrap}
 .rpe{width:100%}
 .rpe td:first-child{font-family:var(--display);font-weight:600;white-space:nowrap;width:5em}
 button:focus-visible,input:focus-visible{outline:2px solid var(--back);outline-offset:2px}
+
+/* 플릭 기록 넣기 (1.7.2) — 16px 미만이면 아이폰이 입력 때 화면을 확대한다 */
+#flCard textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.4;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);resize:vertical}
+#flCard .lab{font-size:.8rem;color:var(--muted);margin-bottom:4px}
