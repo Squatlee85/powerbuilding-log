@@ -54,7 +54,8 @@ h1,h2,h3{margin:0;text-wrap:balance}
 
 .pick{display:grid;gap:8px}
 .weeks{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
-.days{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.days{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.days.two{grid-template-columns:repeat(2,1fr)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .weeks button,.days button,.seg button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;min-width:0}
 .weeks button{font-family:var(--display);font-weight:600;font-size:1.05rem;padding:7px 0;line-height:1.1}

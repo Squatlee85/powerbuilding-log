@@ -61,18 +61,18 @@ let ord = X.moved(3,0,'wd',[{}, C],'c:1',-1);
 pl = X.plan(3,0,'wd',false,[{}, Object.assign({}, C, {order:ord})]);
 console.log('order after up:', pl.built.map(b=>b.name).join(' / '));
 ok(pl.built[pl.built.length-3].name === '딥스' && pl.built[pl.built.length-1].ss === 'B2', 'move past pair');
-// move pair B up
-ord = X.moved(3,0,'wd',[{}],'n:덤벨 트라이셉스 익스텐션',-1);
+// move pair B(레터럴+리어) up
+ord = X.moved(3,0,'wd',[{}],'n:덤벨 리어 델트 레이즈',-1);
 pl = X.plan(3,0,'wd',false,[{order:ord}]);
 console.log('pair up:', pl.built.map(b=>(b.ss||'')+b.name).join(' / '));
-{ const nm = pl.built.map(b=>(b.ss||'')+b.name), a1 = nm.indexOf('A1바벨 바이셉 컬'), a2 = nm.indexOf('A2덤벨 트라이셉스 익스텐션');
-  ok(a1 >= 0 && a2 === a1 + 1 && a2 < nm.indexOf('케이블 크로스오버 플라이'), 'pair moved as unit'); }
+{ const nm = pl.built.map(b=>(b.ss||'')+b.name), a1 = nm.indexOf('B1덤벨 레터럴 레이즈'), a2 = nm.indexOf('B2덤벨 리어 델트 레이즈');
+  ok(a1 >= 0 && a2 === a1 + 1 && a2 < nm.indexOf('덤벨 트라이셉스 익스텐션'), 'pair moved as unit'); }
 ok(X.moved(3,0,'wd',[{}],'n:풀 업',-1) === null, 'top cannot move up');
 // 9) layering: prog dk 1 + sess dk 1 = 2 steps
 b = find(X.plan(2,0,'we',false,[{ex:{'m:squat':{dk:1}}},{ex:{'m:squat':{dk:1}}}]), '바벨 스쿼트');
 ok(b.sets[0].w === '110×5' && b.edP && b.edS, 'layer sum '+b.sets[0].w);
 // 10) deload & test week robustness with edits on all items
-for (let r=0;r<4;r++){ const ex = {}; P.DAYS[r].items.forEach(it=>{ ex[X.uidOf(it)] = {dk:-3, dr:2, dn:2}; });
+for (let r=0;r<5;r++){ const ex = {}; P.DAYS[r].items.forEach(it=>{ ex[X.uidOf(it)] = {dk:-3, dr:2, dn:2}; });
   for (let w=0;w<8;w++) for (const v of ['wd','we']) for (const dl of [false,true]) {
     try { const p = X.plan(r,w,v,dl,[{ex}]); p.built.forEach(b=>{ if (!b.sets.length) throw new Error('no sets '+b.name); if (/NaN|undefined/.test(b.rx + b.sets.map(c=>c.w).join())) throw new Error('bad '+b.name+' '+b.rx); }); pass++; }
     catch(e){ fail++; console.log('FAIL robust', r, w, v, dl, e.message); }
@@ -140,7 +140,7 @@ L = {ex:{'n:풀 업':{aw:[{id:'awp', kg:null, reps:3}]}}};
 b = find(X.plan(3,0,'wd',false,[L]), '풀 업');
 ok(b.warm.length >= 1 && b.warm.some(c=>c.w === 'BW×3'), 'bw warm add '+b.warm.map(c=>c.w));
 // robustness: per-set edits on every set of every item across all weeks
-for (let r=0;r<4;r++){ const ex = {};
+for (let r=0;r<5;r++){ const ex = {};
   P.DAYS[r].items.forEach(it=>{ const ps = {}; ['warm','top','back','acc','test','drop'].forEach(k=>{ for (let i=0;i<7;i++) ps[k+i] = {dk:(i%3)-1, dr:(i%2) ? 1 : -1, off:i===2}; }); ex[X.uidOf(it)] = {ps, aw:[{id:'aw1',kg:30,reps:5}], dn:1}; });
   for (let w=0;w<8;w++) for (const v of ['wd','we']) for (const dl of [false,true]) {
     try { const p = X.plan(r,w,v,dl,[{ex}]); p.built.forEach(b=>{ if (!b.sets.filter(c=>c.cls!=='drop').length) throw new Error('no sets '+b.name); if (/NaN|undefined/.test(b.rx + b.sets.concat(b.warm).map(c=>c.w).join())) throw new Error('bad '+b.name+' '+b.rx); const ci = X.chipIds(b); if (new Set(ci.warm.concat(ci.sets)).size !== ci.warm.length + ci.sets.length) throw new Error('dup id '+b.name); }); if (!(p.tm.tot.work > 0)) throw new Error('time'); pass++; }
@@ -149,4 +149,14 @@ for (let r=0;r<4;r++){ const ex = {};
 // garbage ps/aw ignored
 pl = X.plan(3,0,'wd',false,[{ex:{'m:bench':{ps:{zzz:{dk:3}, back0:null}, aw:[null, {id:'q'}, 5]}}}]);
 b = find(pl, '바벨 플랫 벤치 프레스'); ok(b.sets.length === bb.sets.length && b.warm.length === bb.warm.length, 'garbage ignored');
+// 12) 다음 차례: 기본 등(0) → 가슴(3) → 하체(2), 대체 루틴 1 = 가슴, 4 = 등+가슴
+const nx = l => { const n = P.nextFrom(l.map(([week,routine])=>({week,routine}))); return n.w + ',' + n.r; };
+const H = [[0,0],[0,2],[0,3],[1,0],[1,2],[1,0],[1,3],[2,2],[2,0]];
+ok(nx([]) === '0,0', 'next empty');
+ok(nx([[0,0]]) === '0,3' && nx([[0,0],[0,3]]) === '0,2' && nx([[0,0],[0,3],[0,2]]) === '1,0', 'next cycle');
+ok(nx(H) === '2,3', 'next: 하체·등 한 주차엔 가슴');
+ok(nx(H.concat([[2,3]])) === '3,2', 'next week: 가장 오래 쉰 하체');
+ok(nx(H.concat([[2,1]])) === '3,2', '가슴·어깨·팔이 가슴 차례를 대신');
+ok(nx([[1,2],[2,4]]) === '2,2' && nx([[2,4],[2,2]]) === '3,0', '등·가슴이 두 차례를 대신');
+ok(nx([[7,0],[7,3],[7,2]]) === '7,0', 'last week stays');
 console.log(`pass ${pass} fail ${fail}`);

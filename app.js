@@ -2,7 +2,7 @@
   'use strict';
   var P = window.PB, X = window.PBX;
   var KEY = 'pb8log:v1';
-  var APPVER = '1.7.2';
+  var APPVER = '1.8.0';
   // 앱 파일이 덜 받아진 상태면 아무것도 읽거나 쓰지 않는다(기록 보호)
   if (!P || !X){
     var v0 = document.getElementById('view');
@@ -121,17 +121,12 @@
   function byId(id){ for (var i=0;i<S.sessions.length;i++) if (S.sessions[i].id === id) return S.sessions[i]; return null; }
   function active(){ return S.active ? byId(S.active) : null; }
   function nSets(s){ return Object.keys(s.sets).length; }
-  function lastLogged(){ for (var i=S.sessions.length-1;i>=0;i--) if (nSets(S.sessions[i])) return S.sessions[i]; return null; }
   function nextUp(){
-    var l = lastLogged();
-    if (!l) return {w:0, r:0};
-    var sd = P.DAYS[l.routine];
-    if (sd && sd.special) return {w:l.week, r:sd.next};   // 특별 루틴은 그 차례(1 등)를 대신한다
-    return {w: l.routine === 3 ? Math.min(7, l.week+1) : l.week, r: (l.routine+1) % 4};
+    return P.nextFrom(S.sessions.filter(nSets));
   }
   function doneIn(w){
-    var d = {};
-    S.sessions.forEach(function(s){ if (s.week === w && nSets(s)) d[s.routine] = true; });
+    var l = S.sessions.filter(nSets), d = P.coveredIn(l, w);   // 대체 루틴을 하면 그 루틴이 대신한 차례도 '함'
+    l.forEach(function(s){ if (s.week === w) d[s.routine] = true; });
     return d;
   }
 
@@ -369,10 +364,10 @@
       var pl = plan(s.week, s.routine, s.ver, s.dl, s), c = countOf(pl), done = 0, nx = nextSet(s, pl);
       pl.built.forEach(function(b){ b.sets.forEach(function(x, j){ if (x.cls !== 'drop' && s.sets[b.name+'|s'+j]) done++; }); });
       if (rest) rest.label = nx ? nextLabel(nx) : '모든 세트를 기록했습니다';
-      $('barTitle').textContent = 'W'+(s.week+1)+' · '+(s.routine+1)+' '+P.DAYS[s.routine].title;
+      $('barTitle').textContent = 'W'+(s.week+1)+' · '+P.DAYS[s.routine].title;
       return nowCard(s, pl, nx)+
         '<div class="card next"><div class="lab">진행 중 · '+esc(dlabel(s.start))+' 시작</div>'+
-        '<div class="big">'+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+' <span class="muted" style="font-size:1rem">'+(s.ver === 'wd' ? '평일' : '주말')+' 버전</span></div>'+
+        '<div class="big">'+esc(P.DAYS[s.routine].title)+' <span class="muted" style="font-size:1rem">'+(s.ver === 'wd' ? '평일' : '주말')+' 버전</span></div>'+
         '<div class="sum"><span>본세트 <b>'+done+'</b> / '+c.n+'</span><span>예상 <b>'+P.minParts(pl.tm.tot).all+'</b>분</span></div>'+
         verSeg(s.week, s.routine, s.ver, s.dl, s)+
         weekLine(s.week, s.dl)+
@@ -386,18 +381,19 @@
     var w = ui.w, r = ui.r, v = ui.v, dl = (w === 3 && ui.dl), nu = nextUp(), done = doneIn(w);
     var pl2 = plan(w, r, v, dl), c2 = countOf(pl2);
     var weeks = P.WEEKS.map(function(wk, i){ return '<button type="button" data-act="wk" data-w="'+i+'" aria-pressed="'+(i === w)+'">W'+(i+1)+'</button>'; }).join('');
-    var days = P.DAYS.map(function(d, i){
-      var tag = done[i] ? '✓ 함' : (nu.w === w && nu.r === i ? '다음 차례' : '');
-      return '<button type="button" data-act="rt" data-r="'+i+'" aria-pressed="'+(i === r)+'"'+(nu.w === w && nu.r === i ? ' class="next-r"' : '')+'>'+(i+1)+' '+esc(d.title)+'<span>'+tag+'&nbsp;</span></button>';
-    }).join('');
+    var dayBtn = function(i){
+      var nx = nu.w === w && nu.r === i, tag = done[i] ? '✓ 함' : (nx ? '다음 차례' : '');
+      return '<button type="button" data-act="rt" data-r="'+i+'" aria-pressed="'+(i === r)+'"'+(nx ? ' class="next-r"' : '')+'>'+esc(P.DAYS[i].title)+'<span>'+tag+'&nbsp;</span></button>';
+    };
+    var days = P.BASE.map(dayBtn).join(''), subs = P.DAYS.map(function(d, i){ return d.sub ? dayBtn(i) : ''; }).join('');
     var isNext = (nu.w === w && nu.r === r);
     var dlSeg = w === 3 ? '<div class="seg" role="group" aria-label="4주차 방식"><button type="button" data-act="dl" data-dl="0" aria-pressed="'+(!ui.dl)+'">유지 (기본)</button><button type="button" data-act="dl" data-dl="1" aria-pressed="'+ui.dl+'">디로드</button></div>' : '';
     return '<div class="card next"><div class="lab">'+(isNext ? '다음 차례' : '직접 고름')+'</div>'+
-      '<div class="big"><span class="num">W'+(w+1)+'</span> · '+(r+1)+' '+esc(P.DAYS[r].title)+'</div>'+
+      '<div class="big"><span class="num">W'+(w+1)+'</span> · '+esc(P.DAYS[r].title)+'</div>'+
       verSeg(w, r, v, dl)+
       '<div class="sum"><span>본세트 <b>'+c2.n+'</b>개</span><span>웜업 <b>'+c2.warm+'</b>개</span><span>예상 <b>'+P.minParts(pl2.tm.tot).all+'</b>분</span></div>'+
       '<button type="button" class="btn primary block" data-act="start">운동 시작</button></div>'+
-      '<div class="card pick"><div class="lab">주차·루틴 바꾸기</div><div class="weeks">'+weeks+'</div><div class="days">'+days+'</div>'+dlSeg+'</div>'+
+      '<div class="card pick"><div class="lab">주차·루틴 바꾸기</div><div class="weeks">'+weeks+'</div><div class="days">'+days+'</div><div class="lab">시간 없는 주에 몰아서</div><div class="days two">'+subs+'</div>'+dlSeg+'</div>'+
       '<div class="card">'+weekInfo(w, dl)+'</div>'+
       workoutHtml(pl2, null, {w:w, r:r, v:v});
   }
@@ -417,7 +413,7 @@
     if (!S.sessions.length) return '<div class="card"><h2>아직 기록이 없습니다</h2><div class="muted">오늘 탭에서 운동을 시작하고 세트를 적으면 여기에 쌓입니다.</div></div>';
     var total = 0; S.sessions.forEach(function(s){ total += nSets(s); });
     var rows = S.sessions.slice().reverse().map(function(s){
-      return '<button type="button" class="hrow" data-act="hopen" data-id="'+esc(s.id)+'"><span><b>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+'</b>'+
+      return '<button type="button" class="hrow" data-act="hopen" data-id="'+esc(s.id)+'"><span><b>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+esc(P.DAYS[s.routine].title)+'</b>'+
         '<small>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+(s.src === 'flick' ? ' · 플릭에서 넣음' : '')+' · '+duration(s)+'분'+(s.id === S.active ? ' · 진행 중' : '')+'</small></span><span class="n">'+nSets(s)+'세트</span></button>';
     }).join('');
     return '<div class="sum"><span>운동 <b>'+S.sessions.length+'</b>회</span><span>기록한 세트 <b>'+total+'</b>개</span></div><div class="hist">'+rows+'</div>';
@@ -435,7 +431,7 @@
     }).join('') || '<div class="muted">기록한 세트가 없습니다.</div>';
     var canResume = s.id !== S.active && !S.active;
     return '<button type="button" class="btn" data-act="hback">← 목록</button>'+
-      '<div class="card"><h2>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+(s.routine+1)+' '+esc(P.DAYS[s.routine].title)+'</h2>'+
+      '<div class="card"><h2>'+esc(dlabel(s.start))+' · W'+(s.week+1)+' '+esc(P.DAYS[s.routine].title)+'</h2>'+
       '<div class="sum"><span>'+(s.ver === 'wd' ? '평일' : '주말')+' 버전'+(s.dl ? ' · 디로드' : '')+(s.src === 'flick' ? ' · 플릭에서 넣음' : '')+'</span><span><b>'+nSets(s)+'</b>세트</span><span><b>'+duration(s)+'</b>분</span></div>'+
       (nSets(s) ? '<div class="muted" style="font-size:.8rem;margin-bottom:6px">잘못 적은 세트를 누르면 무게·횟수·RPE를 고치거나 지울 수 있습니다.</div>' : '')+
       '<div class="det">'+body+'</div></div>'+
@@ -449,8 +445,9 @@
       '<table class="rpe"><tbody><tr><td>RPE 10</td><td>더는 못 함</td></tr><tr><td>RPE 9</td><td>1개 더 할 수 있었음</td></tr><tr><td>RPE 8</td><td>2개 더 (RIR 2)</td></tr><tr><td>RPE 7</td><td>3개 더 (RIR 3)</td></tr><tr><td>RPE 6 이하</td><td>4개 이상 남음</td></tr></tbody></table>'+
       '<p style="margin:8px 0 0;font-size:.86rem" class="muted">탑세트 칸의 "RPE 7"은 3개 남을 무게라는 뜻입니다. 실제로 느낀 RPE를 적으면 다음 주 무게를 맞출 때 씁니다.</p></div>'+
       '<div class="card"><h3>순서대로 돌리기</h3><ul>'+
-      '<li>1 등 → 2 가슴·어깨·팔 → 3 하체 → 4 가슴 → 다시 1. 요일이 아니라 지난번 다음 차례를 합니다. 앱이 다음 차례를 알아서 띄웁니다.</li>'+
-      '<li>4개를 한 바퀴 돌면 한 주차가 끝납니다.</li>'+
+      '<li>기본은 등 → 가슴 → 하체입니다. 요일과 상관없이, 이번 주차에 남은 것 중 가장 오래 쉰 루틴을 앱이 다음 차례로 띄웁니다.</li>'+
+      '<li>셋을 다 하면 한 주차가 끝납니다.</li>'+
+      '<li>시간이 없는 주에는 몰아서 하는 루틴으로 바꿔 합니다. 등·가슴은 등과 가슴 두 차례를, 가슴·어깨·팔은 가슴 차례를 대신합니다.</li>'+
       '<li>60분 이내면 평일 버전, 70~80분이 되면 주말 버전. 메인 탑세트는 두 버전이 같습니다.</li>'+
       '<li>사흘 연속 운동은 피합니다. 이틀 연속은 괜찮습니다.</li></ul></div>'+
       '<div class="card"><h3>휴식 (최대 1분 30초)</h3><ul>'+
@@ -458,7 +455,7 @@
       '<li>보조 중 탑세트를 하는 종목(랫풀·스미스 인클라인·숄더 프레스·덤벨 인클라인): 1분 30초.</li>'+
       '<li>나머지 보조 종목은 전부 1분.</li>'+
       '<li>슈퍼세트: A1 → 바로 A2 → 쉬기. A1을 저장하면 타이머 없이 바로 A2로 갑니다.</li>'+
-      '<li>교대(특별 루틴): A1 → 쉬고 → A2 → 쉬고 → A1. 세트마다 타이머가 돕니다.</li>'+
+      '<li>벤치 슈퍼세트: 벤치 → 바로 짝 종목 → 1분 30초.</li>'+
       '<li>웜업 세트 사이 1분, 마지막 웜업 뒤 1분 30초.</li></ul></div>'+
       '<div class="card"><h3>진행</h3><ul>'+
       '<li>탑세트가 목표 RPE보다 1 이상 무거웠으면 다음 주는 같은 숫자를 한 번 더.</li>'+
@@ -528,7 +525,7 @@
       if (n.off) parts.push('뺌 '+n.off);
       if (add) parts.push('추가 '+add);
       if (L.order) parts.push('순서 바꿈');
-      if (parts.length) lines.push('<li>'+(r+1)+' '+esc(P.DAYS[r].title)+': '+parts.join(' · ')+'</li>');
+      if (parts.length) lines.push('<li>'+esc(P.DAYS[r].title)+': '+parts.join(' · ')+'</li>');
     });
     return '<div class="card"><h3>프로그램 편집</h3>'+
       (lines.length ? '<ul style="margin-bottom:10px">'+lines.join('')+'</ul><button type="button" class="btn danger block" data-act="preset">편집 전부 되돌리기</button>'
@@ -1064,7 +1061,7 @@
     S.active = null; save(); stopRest(); wake(false);
     var nu = nextUp(); ui.w = nu.w; ui.r = nu.r; ui.dl = false;
     render(); window.scrollTo(0, 0);
-    toast(n ? '저장했습니다. 다음은 W'+(nu.w+1)+' · '+(nu.r+1)+' '+P.DAYS[nu.r].title : '지웠습니다');
+    toast(n ? '저장했습니다. 다음은 W'+(nu.w+1)+' · '+P.DAYS[nu.r].title : '지웠습니다');
   }
 
   // ---------- files ----------
@@ -1160,10 +1157,7 @@
   }
   // 기본 자리: 그 날짜 바로 앞 운동의 다음 주차, 종목 이름이 가장 많이 겹치는 루틴, 요일로 평일·주말
   function flickGuess(f){
-    var t = f.date.getTime(), prev = null;
-    S.sessions.forEach(function(s){ if (nSets(s) && s.start < t && (!prev || s.start > prev.start)) prev = s; });
-    var w = 0;
-    if (prev) w = (!P.DAYS[prev.routine].special && prev.routine === 3) ? Math.min(7, prev.week + 1) : prev.week;
+    var t = f.date.getTime(), w = P.nextFrom(S.sessions.filter(function(s){ return nSets(s) && s.start < t; })).w;
     var names = {}, best = 0, bn = -1;
     f.ex.forEach(function(e){ names[e.name] = true; });
     for (var r=0;r<P.DAYS.length;r++){
@@ -1201,7 +1195,7 @@
       '<button type="button" class="btn primary block" data-act="fl-read" style="margin-top:8px">읽어 보기</button></div>';
     var recs = flickRecs(f), nw = recs.filter(function(x){ return x.r.t === 'warm'; }).length;
     var weeks = P.WEEKS.map(function(wk, i){ return '<button type="button" data-act="fl-w" data-w="'+i+'" aria-pressed="'+(i === f.w)+'">W'+(i+1)+'</button>'; }).join('');
-    var days = P.DAYS.map(function(d, i){ return '<button type="button" data-act="fl-r" data-r="'+i+'" aria-pressed="'+(i === f.r)+'">'+(i+1)+' '+esc(d.title)+'<span>&nbsp;</span></button>'; }).join('');
+    var days = P.DAYS.map(function(d, i){ return '<button type="button" data-act="fl-r" data-r="'+i+'" aria-pressed="'+(i === f.r)+'">'+esc(d.title)+'<span>&nbsp;</span></button>'; }).join('');
     var vseg = '<div class="seg" role="group" aria-label="평일·주말 버전"><button type="button" data-act="fl-v" data-v="wd" aria-pressed="'+(f.v === 'wd')+'">평일 버전</button><button type="button" data-act="fl-v" data-v="we" aria-pressed="'+(f.v === 'we')+'">주말 버전</button></div>';
     var list = f.ex.map(function(e, i){
       var si = 0;

@@ -8,7 +8,7 @@ window.PB = (function(){
     {ph:'축적',     meta:'탑세트 RPE 7.5 (2~3개 남김)',          note:'전체 볼륨으로 올립니다. 백오프 세트 수가 늘어납니다.'},
     {ph:'축적 정점', meta:'탑세트 RPE 8 (2개 남김)',            note:'1블록에서 가장 무거운 주입니다. 탑세트는 2개 여유를 남기고 끝냅니다.'},
     {ph:'유지',     meta:'3주차 무게 · RPE 확인',    note:'3주차와 같은 숫자를 하면서 RPE가 3주차보다 내려가는지 봅니다. 이 주가 끝나면 CSV를 보내 주세요. 5주차부터 무게를 확정합니다.'},
-    {ph:'강화',     meta:'탑세트 무게↑ 반복↓ · RPE 7.5~8', note:'탑세트 반복을 줄이고 무게를 올립니다. 벤치는 75kg 단발로 무게에 먼저 익숙해집니다.'},
+    {ph:'강화',     meta:'탑세트 무게↑ 반복↓ · RPE 7.5~8', note:'탑세트 반복을 줄이고 무게를 올립니다. 벤치는 80kg 단발로 무게에 먼저 익숙해집니다.'},
     {ph:'강화',     meta:'탑세트 2~3회 · RPE 8~8.5 (1~2개 남김)', note:'이 주 탑세트 RPE로 8주차 테스트 무게를 정합니다. RPE를 꼭 적어 두세요.'},
     {ph:'강화 정점', meta:'탑세트 2회 · RPE 8~8.5',   note:'6주차 탑세트가 RPE 9를 넘었으면 이번 주는 6주차 숫자를 반복합니다. 탑세트가 RPE 8 이하로 쉬우면 카드에 적힌 대로 1개 더 합니다.'},
     {ph:'테스트',   meta:'단발 RPE 9까지',            note:'단발은 1개 더 할 수 있을 것 같은 무게에서 멈춥니다. 바가 느려지면 거기까지입니다. 데드 테스트는 쉬운 상태에서 하도록 등 루틴으로 옮겼습니다(바벨 로우 대신). 보조운동은 1세트씩 줄입니다.'}
@@ -27,15 +27,15 @@ window.PB = (function(){
 
   // Main lifts per week: {top:[kg,reps,rpe], back:[kg,reps,sets], deload?:[kg,reps,sets]} | {test:[kg...], tnote:[...], back:[...]}
   var MAIN = {
-    bench: {name:'바벨 플랫 벤치 프레스', mus:'가슴', warm:'press', tip0:'1주차 70×5가 RPE 9.5였습니다(1RM 약 82kg, 계획과 같음). 적힌 무게로 하면 RPE가 목표에 맞고, 5kg 더 얹으면 한계 근처라 뒤 종목이 무너집니다. 벤치에서 5kg는 6%라 탑세트는 같은 무게에서 반복을 먼저 늘립니다.', weeks:[
+    bench: {name:'바벨 플랫 벤치 프레스', mus:'가슴', warm:'press', tip0:'12/18에 70×6이 RPE 8.5였습니다(1RM 약 88kg, 1주차 82kg). 그날 백오프 첫 두 세트를 10·8개까지 밀어서 그 뒤가 5·6·5로 떨어졌고 인클라인도 10·6·3이 됐습니다. 그래서 백오프를 4세트로 줄였습니다. 더 할 수 있어도 적힌 횟수에서 멈추세요(2개 이상 남김).', weeks:[
       {top:[65,5,'7'],   back:[60,[8,7,6,6]]},
-      {top:[65,6,'7.5'], back:[60,[8,7,7,6,6]]},
-      {top:[70,4,'8'],   back:[60,[8,8,7,6,6]]},
-      {top:[70,4,'7.5'], back:[60,[8,8,7,6,6]], deload:[55,5,3]},
-      {top:[75,1,'7.5~8'], back:[65,[6,5,5,4,4]]},
-      {top:[75,2,'8.5'], back:[65,[6,6,5,5,4]]},
-      {top:[75,2,'8'],   back:[65,[6,6,5,5]], tip:'75×2가 RPE 8 이하로 쉬우면 3개까지'},
-      {test:[75,80,85], tnote:['1차','2차 · 지금 최고 무게','3차 · 80이 RPE 8.5 이하일 때만 (첫 85)'], back:[60,5,2]}
+      {top:[65,6,'7.5'], back:[60,[8,7,7,6]]},
+      {top:[75,3,'8'],   back:[60,[8,8,7,7]]},
+      {top:[75,3,'7.5'], back:[60,[8,8,8,7]], deload:[55,5,3]},
+      {top:[80,1,'7.5~8'], back:[65,[6,6,5,5]]},
+      {top:[80,2,'8.5'], back:[65,[6,6,6,5]]},
+      {top:[80,2,'8'],   back:[65,[7,6,6,5]], tip:'80×2가 RPE 8 이하로 쉬우면 3개까지'},
+      {test:[80,85,90], tnote:['1차 · 지금 최고 무게','2차 · 첫 85','3차 · 85가 RPE 8.5 이하일 때만'], back:[60,5,2]}
     ]},
     row: {name:'바벨 로우', mus:'등', warm:'row', tip0:'1주차 110×8(RPE 8.5), 백오프 100×10×4를 했습니다(1RM 약 146kg). 처음 계획이 낮아서 2주차부터 다시 잡았습니다.', weeks:[
       {top:[95,8,'7'],    back:[90,[10,9,8]]},
@@ -139,38 +139,56 @@ window.PB = (function(){
       {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', rest:60, ss:'A1', rir:'0~1', only:'we', weeks:LAT_STD},
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'A2', rir:'0~1', only:'we', weeks:REAR}
     ]},
+    // 12/31: 벤치 뒤에 힘이 떨어지지 않게 다시 짬. 백오프 4세트에서 멈추고, 벤치 사이에 덤벨 컬을 끼워 가슴이 쉬는 시간을 늘린다(12/12 슈퍼세트 날 백오프가 10·7·8로 덜 떨어졌음).
+    // 주말 버전은 줄어든 벤치 세트 대신 머신 디클라인을 넣어 가슴 운동량을 지킨다.
     {title:'가슴', items:[
       PULL_WU,
-      {main:'bench', weAdd:1},
+      {main:'bench', rest:90, ss:'A1', note:'벤치 한 세트 뒤 바로 덤벨 컬을 하고 1분 30초 쉽니다. 컬은 가슴과 삼두를 쓰지 않아서 그동안 벤치 힘이 돌아옵니다.'},
+      {name:'덤벨 바이셉 컬', mus:'이두', kind:'iso', rest:90, ss:'A2', rir:'1~2', note:'덤벨을 벤치 옆에 둡니다. 끝에 두면 시간이 모자라 빠지던 종목이라 앞으로 옮겼습니다.', weeks:DBCURL},
       {name:'덤벨 인클라인 벤치 프레스', mus:'가슴', kind:'cmp', rest:90, rir:'1~2', weAdd:1, topRpe:['7.5','8','8','7.5','8','8.5','8','8'], warm:[[15,8]], warm2:[[20,5]],
-        note:'1주차는 벤치 RPE 9.5 직후라 24×3, 백오프 20×8·6·5였습니다. 24kg에서 반복을 늘리고, 24×10을 RPE 8 이하로 하면 다음 번부터 30kg으로 갑니다(24 다음 덤벨이 30kg이라 한 번에 25% 오름).',
-        weeks:[TOP(24,9,20,12,3),TOP(24,6,20,10,3),TOP(24,7,20,11,3),TOP(24,7,20,11,3),TOP(24,8,20,12,3),TOP(24,9,20,12,3),TOP(24,10,20,12,3)]},
+        note:'12/18에 24×5, 이어서 20×10·6·3이었습니다. 첫 백오프를 9개에서 멈춰 뒤 세트를 살립니다. 24×10을 RPE 8 이하로 하면 다음 번부터 30kg으로 갑니다.',
+        weeks:[TOP(24,5,20,9,3),TOP(24,5,20,9,3),TOP(24,5,20,9,3),TOP(24,6,20,9,3),TOP(24,7,20,10,3),TOP(24,8,20,10,3),TOP(24,9,20,11,3)]},
+      {name:'머신 디클라인 벤치 프레스', mus:'가슴', kind:'cmp', rest:60, rir:'1', only:'we', note:'지친 뒤에도 자세가 무너지지 않는 머신으로 가슴 운동량을 채웁니다. 벤치에서 줄인 세트를 여기로 옮겼습니다.',
+        weeks:[D(60,10,3),D(60,10,3),D(60,10,3),D(60,11,3),D(60,12,3),D(70,7,3),D(70,8,3)]},
       {name:'라잉 덤벨 풀오버', mus:'등', kind:'cmp', rest:60, rir:'1', only:'we', note:'평일 버전에서는 뺍니다(등은 등 루틴에서 충분히 합니다). 11월 24kg×10~11 그대로 시작합니다.',
         weeks:[D(24,11,3),D(24,12,3),D(24,13,3),D(24,13,3),D(30,8,3),D(30,9,3),D(30,10,3)]},
       {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', drop:15, drop2:20, dropR:12, rest:60, rir:'0~1', note:'벤치와 인클라인 뒤라 가슴·어깨·팔 루틴보다 1개 적게 합니다.', weeks:FLY4},
-      {name:'바벨 바이셉 컬', mus:'이두', kind:'iso', rest:60, ss:'A1', rir:'1', note:'덤벨을 바벨 옆으로 들고 와서 익스텐션과 번갈아 합니다. 8월 25kg×10×3 그대로 시작합니다. 1주차에 시간이 모자라 팔을 못 해서 레터럴 앞으로 옮겼습니다.', weeks:BBCURL4},
-      {name:'덤벨 트라이셉스 익스텐션', mus:'삼두', kind:'iso', drop:13, drop2:15, dropR:12, rest:60, ss:'A2', rir:'1', note:'8월 20kg×10 그대로 시작합니다.', weeks:TRIEXT4},
+      {name:'덤벨 트라이셉스 익스텐션', mus:'삼두', kind:'iso', drop:13, drop2:15, dropR:12, rest:60, rir:'1', note:'8월 20kg×10 그대로 시작합니다.', weeks:TRIEXT4},
       {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', rest:60, ss:'B1', rir:'0~1', weeks:LAT_STD},
       {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'B2', rir:'0~1', weeks:REAR}
     ]},
-    // 특별 루틴(12/12): 7일 쉰 뒤 1 등 + 4 가슴 + 어깨를 한 번에. 기록은 1 등 차례를 대신하고, 끝나면 다음 차례는 2번.
-    // 짝은 움직이는 방향끼리: 수평 밀기↔수평 당기기, 사선 밀기↔수직 당기기, 수직 밀기↔당기기, 가슴 모으기↔어깨 뒤 벌리기.
-    // alt:true = 교대 세트(A1 → 쉬고 → A2 → 쉬고). 가장 무거운 벤치·로우만 교대로 해서 같은 종목 사이를 3분 넘게 둔다. 나머지는 바로 이어 하는 슈퍼세트.
-    {title:'특별 · 등·가슴·어깨', special:true, next:1, items:[
-      {pull:SAME8([7,6,5]), dl:[5,5], name:'풀 업', mus:'등', kind:'bw', rest:60, ss:'A1', rir:'1~2', note:'7일 쉬고 하는 등·가슴·어깨 슈퍼세트 날입니다. 무게는 2주차 그대로입니다(훈련하던 사람은 2~3주 쉬어도 최대 근력이 거의 안 떨어짐). 풀업은 평소처럼 맨 먼저, 1~2개 남기고 멈춥니다.'},
-      {name:'푸시업', mus:'가슴', kind:'bw', rest:60, ss:'A2', rir:'5 이상', note:'벤치 전에 어깨와 가슴을 데우는 세트입니다. 힘을 쓰지 말고 가볍게 10개만 합니다.', weeks:SAME8(R(3,'BW',10))},
-      {main:'bench', ss:'B1', alt:true, weAdd:-1, wdCut:1, note:'바벨 로우와 번갈아 합니다: 벤치 → 1분 30초 → 로우 → 1분 30초 → 벤치. 오늘 가장 무거운 짝이라 바로 이어 하지 않고 사이에 쉽니다. 그래야 벤치끼리 3분 넘게 떨어져 백오프가 무너지지 않습니다. 로우용 바는 벤치 옆 바닥에 둡니다.'},
-      {main:'row', wk:ALL7, ss:'B2', alt:true},
-      {name:'덤벨 인클라인 벤치 프레스', mus:'가슴', kind:'cmp', rest:90, ss:'C1', rir:'1~2', topRpe:SAME8('8'), warm:[[15,8]], note:'랫풀다운과 바로 이어 하고 1분 30초 쉽니다. 비스듬히 미는 것과 위에서 당기는 것이 짝입니다. 덤벨과 벤치를 랫풀 옆에 둡니다.', weeks:SAME8([[24,6],[20,10],[20,9],[20,8]])},
-      {name:'랫 풀 다운', mus:'등', kind:'cmp', rest:90, ss:'C2', rir:'1', topRpe:SAME8('7.5'), warm:[[50,8],[60,5]], drop:45, dropR:12, weeks:SAME8([[70,5],[60,10],[60,9],[60,8]])},
-      {name:'시티드 덤벨 숄더 프레스', mus:'어깨 측면', kind:'cmp', rest:90, ss:'D1', rir:'1~2', note:'원암 덤벨 로우와 바로 이어 하고 1분 30초 쉽니다. 같은 벤치를 세워서 합니다. 탑세트는 다음 2번 루틴에서 하니 오늘은 15kg으로 반복만 채웁니다.', weeks:SAME8([[15,12],[15,11],[15,10]])},
-      {name:'원암 덤벨 로우', mus:'등', kind:'cmp', side:true, rest:90, ss:'D2', rir:'1', note:'세운 벤치 등받이 끝을 한 손으로 짚고 합니다.', weeks:SAME8([[35,12],[35,11],[35,10]])},
-      {name:'케이블 크로스오버 플라이', mus:'가슴', kind:'iso', rest:60, ss:'E1', rir:'0~1', drop:15, dropR:12, note:'케이블 앞에서 가슴을 모으고, 바로 돌아서서 덤벨로 어깨 뒤를 벌립니다. 반대 동작이 짝입니다.', weeks:SAME8([[25,10],[25,9],[25,8]])},
-      {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'E2', rir:'0~1', weeks:SAME8(R(3,11,15))},
-      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', drop:15, dropR:15, rest:60, ss:'F1', rir:'1', note:'같은 케이블 자리에서 덤벨 레터럴과 바로 이어 합니다. 둘 다 마지막 세트 뒤 드랍.', weeks:SAME8([[25,13],[25,12],[25,11]])},
-      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', drop:7, dropR:15, rest:60, ss:'F2', rir:'0~1', weeks:SAME8(R(3,11,14))}
+    // 바쁜 주에 등과 가슴을 하루에 몰아서 하는 날. 사장님이 12/12에 직접 한 구성(30세트 47분)을 뼈대로 했다: 풀업만 따로, 벤치부터 전부 바로 이어 하는 슈퍼세트, 고립 종목은 2세트.
+    {title:'등·가슴', sub:true, covers:[0,3], items:[
+      {pull:[[7,6,5,4],[7,6,5,4],[7,6,5,4],[7,6,5,5],[7,6,6,5],[8,7,6,5],[8,7,6,6],['최대',5,5]], dl:[5,5], name:'풀 업', mus:'등', kind:'bw', rest:60, rir:'1~2', note:'바쁜 주에 등과 가슴을 한 번에 끝내는 날입니다. 풀업만 따로 하고 벤치부터는 전부 슈퍼세트입니다.'},
+      {main:'bench', rest:90, ss:'A1', wdCut:1, note:'로우와 바로 이어 하고 1분 30초 쉽니다. 로우용 바는 벤치 옆 바닥에 둡니다.'},
+      {main:'row', rest:90, wk:ALL7, ss:'A2', wdCut:1},
+      {name:'딥스', mus:'가슴', kind:'bw', rest:90, ss:'B1', rir:'1', weAdd:1, note:'12/12에 5·6·5개였습니다. 랫풀과 바로 이어 하고 1분 30초 쉽니다.',
+        weeks:[[5,5,5],[6,5,5],[6,6,5],[6,6,6],[7,6,6],[7,7,6],[8,7,6]].map(function(a){ return a.map(function(n){ return ['BW',n]; }); })},
+      {name:'랫 풀 다운', mus:'등', kind:'cmp', rest:90, ss:'B2', rir:'1', weAdd:1, topRpe:['7','7.5','8','7.5','7.5','8','8.5','8'], warm:[[50,8]],
+        weeks:[TOP(65,5,60,10,2),TOP(70,5,60,10,2),TOP(70,6,60,10,2),TOP(70,6,60,11,2),TOP(70,7,60,12,2),TOP(70,7,60,12,2),TOP(70,8,65,10,2)]},
+      {name:'라잉 덤벨 풀오버', mus:'등', kind:'cmp', rest:60, ss:'C1', rir:'1', weAdd:1, note:'12/12에 24kg×8·10이었습니다.', weeks:[D(24,10,2),D(24,10,2),D(24,11,2),D(24,12,2),D(24,13,2),D(30,8,2),D(30,9,2)]},
+      {name:'케이블 스트레이트 암 풀 다운', mus:'등', kind:'iso', drop:15, dropR:12, rest:60, ss:'C2', rir:'1', weAdd:1, weeks:[D(20,12,2),D(20,13,2),D(20,14,2),D(20,15,2),D(25,11,2),D(25,12,2),D(25,13,2)]},
+      {name:'덤벨 리어 델트 레이즈', mus:'어깨 후면', kind:'iso', rest:60, ss:'D1', rir:'0~1', weAdd:1, weeks:REAR.map(function(a){ return a.slice(0,2); })},
+      {name:'덤벨 레터럴 레이즈', mus:'어깨 측면', kind:'iso', drop:7, dropR:15, rest:60, ss:'D2', rir:'0~1', weAdd:1, weeks:[R(2,9,14),R(2,11,14),R(2,11,15),R(2,11,16),R(2,11,17),R(2,11,18),R(2,11,20)]}
     ]}
   ];
+  // 12/31 사장님 설명: 기본은 등 → 가슴 → 하체. 나머지 둘은 시간이 없는 주에 몰아서 하는 대체 루틴이고, covers에 적힌 차례를 대신한다.
+  // 배열 자리(0~4)는 기록이 쓰는 번호라 바꾸지 않는다.
+  var BASE = [0,3,2];
+  DAYS[1].sub = true; DAYS[1].covers = [3];
+  function coversOf(r){ var d = DAYS[r]; return d && d.covers ? d.covers : [r]; }
+  function coveredIn(list, w){ var c = {}; list.forEach(function(s){ if (s.week === w) coversOf(s.routine).forEach(function(b){ c[b] = true; }); }); return c; }
+  // list = 세트가 있는 운동(오래된 순). 이번 주차에 남은 것 중 가장 오래 쉰 루틴이 다음 차례. 셋 다 했으면 다음 주차.
+  function nextFrom(list){
+    if (!list.length) return {w:0, r:BASE[0]};
+    var w = list[list.length-1].week, c = coveredIn(list, w), last = {};
+    list.forEach(function(s, i){ coversOf(s.routine).forEach(function(b){ last[b] = i; }); });
+    var rem = BASE.filter(function(b){ return !c[b]; });
+    if (!rem.length){ w = Math.min(7, w+1); c = coveredIn(list, w); rem = BASE.filter(function(b){ return !c[b]; }); if (!rem.length) rem = BASE; }
+    var best = rem[0];
+    rem.forEach(function(b){ if ((last[b] == null ? -1 : last[b]) < (last[best] == null ? -1 : last[best])) best = b; });
+    return {w:w, r:best};
+  }
   var VDEF = ['wd','wd','we','we','we'];
 
   var MUSCLES = [
@@ -223,13 +241,14 @@ window.PB = (function(){
 
   // 교대 세트: 짝 사이에도 쉰다.
   function altText(ss, sec){ var L = ss.charAt(0), o = ss.slice(-1) === '1' ? '2' : '1'; return '교대: '+secText(sec)+' 쉬고 '+L+o+'로'; }
+  function ssText(ss, sec){ var L = ss.charAt(0); return ss.slice(-1) === '1' ? '바로 '+L+'2로, 한 바퀴 뒤 '+secText(sec) : L+'1과 번갈아'; }
   function build(item, w, deload, v){
     var dv = delta(item, w, deload, v);
     var o = {warm:[], sets:[], rx:'', count:0};
     if (item.main){
       var m = MAIN[item.main], d = m.weeks[w];
       o.name = m.name; o.mus = m.mus; o.kind = 'bar'; o.isMain = true; o.rest = '세트 사이 '+secText(T.restMain);
-      if (item.ss){ o.ss = item.ss; o.alt = !!item.alt; if (item.alt) o.rest = altText(item.ss, T.restMain); }
+      if (item.ss){ o.ss = item.ss; o.alt = !!item.alt; o.rest = item.alt ? altText(item.ss, T.restMain) : ssText(item.ss, T.restMain); }
       if (w === 3 && deload && d.deload){
         var dl = d.deload;
         o.warm = wchips(warmups(m.warm, dl[0]).slice(0, m.warm === 'row' ? 1 : 3));
@@ -257,7 +276,7 @@ window.PB = (function(){
     }
     o.name = item.name; o.mus = item.mus; o.kind = item.kind; o.side = item.side; o.note = item.note; o.ss = item.ss; o.restSec = item.rest;
     o.alt = !!item.alt;
-    o.rest = item.alt ? altText(item.ss, item.rest) : item.ss ? (item.ss.slice(-1) === '1' ? '바로 '+item.ss.charAt(0)+'2로, 한 바퀴 뒤 '+secText(item.rest) : item.ss.charAt(0)+'1과 번갈아') : '세트 사이 '+secText(item.rest);
+    o.rest = item.alt ? altText(item.ss, item.rest) : item.ss ? ssText(item.ss, item.rest) : '세트 사이 '+secText(item.rest);
     if (item.warm) o.warm = wchips((item.warm2 && w >= 4) ? item.warm2 : item.warm);
     if (item.pull){
       var p = (w === 3 && deload) ? (item.dl || [5,5]) : adjust(item.pull[w], dv);
@@ -351,12 +370,12 @@ window.PB = (function(){
   }
   function weekVolume(w, deload, vs){
     var v = {}, warm = 0;
-    for (var d=0; d<4; d++) itemsFor(d, w, vs[d]).forEach(function(it){ var b = build(it, w, deload, vs[d]); v[b.mus] = (v[b.mus]||0) + b.count; warm += b.warm.length; });
+    BASE.forEach(function(d){ itemsFor(d, w, vs[d]).forEach(function(it){ var b = build(it, w, deload, vs[d]); v[b.mus] = (v[b.mus]||0) + b.count; warm += b.warm.length; }); });
     var total = 0; Object.keys(v).forEach(function(k){ total += v[k]; });
     return {v:v, total:total, warm:warm};
   }
 
 
-  return {WEEKS:WEEKS, DAYS:DAYS, VDEF:VDEF, MUSCLES:MUSCLES, MAIN:MAIN, T:T, build:build, itemsFor:itemsFor, timeOf:timeOf, dayTime:dayTime,
+  return {BASE:BASE, nextFrom:nextFrom, coveredIn:coveredIn, WEEKS:WEEKS, DAYS:DAYS, VDEF:VDEF, MUSCLES:MUSCLES, MAIN:MAIN, T:T, build:build, itemsFor:itemsFor, timeOf:timeOf, dayTime:dayTime,
     minParts:minParts, weekVolume:weekVolume, fmt:fmt, secText:secText, mins:mins, secsOf:secsOf};
 })();
