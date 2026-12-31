@@ -66,7 +66,7 @@ ord = X.moved(3,0,'wd',[{}],'n:덤벨 리어 델트 레이즈',-1);
 pl = X.plan(3,0,'wd',false,[{order:ord}]);
 console.log('pair up:', pl.built.map(b=>(b.ss||'')+b.name).join(' / '));
 { const nm = pl.built.map(b=>(b.ss||'')+b.name), a1 = nm.indexOf('B1덤벨 레터럴 레이즈'), a2 = nm.indexOf('B2덤벨 리어 델트 레이즈');
-  ok(a1 >= 0 && a2 === a1 + 1 && a2 < nm.indexOf('덤벨 트라이셉스 익스텐션'), 'pair moved as unit'); }
+  ok(a1 >= 0 && a2 === a1 + 1 && a2 < nm.indexOf('A1덤벨 바이셉 컬'), 'pair moved as unit'); }
 ok(X.moved(3,0,'wd',[{}],'n:풀 업',-1) === null, 'top cannot move up');
 // 9) layering: prog dk 1 + sess dk 1 = 2 steps
 b = find(X.plan(2,0,'we',false,[{ex:{'m:squat':{dk:1}}},{ex:{'m:squat':{dk:1}}}]), '바벨 스쿼트');
